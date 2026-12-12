@@ -4,14 +4,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ISearchEngine, SearchQueryDto, SearchResponseDto, SearchResultItem } from './search.interface';
-import { db } from '../../../src/db/index.ts';
-import { marketplaceListings, farmerProfiles } from '../../../src/db/schema.ts';
-import { eq, ilike, or } from 'drizzle-orm';
 import { redisCache } from '../../core/redis';
 
 interface IndexedDoc {
   id: string;
-  type: 'crop' | 'disease' | 'marketplace_listing' | 'farmer';
+  type: 'crop' | 'disease' | 'farmer';
   title: string;
   content: string;
   tags: string[];
@@ -49,7 +46,7 @@ export class SearchEngineService implements ISearchEngine {
 
   public async indexDocument(doc: {
     id: string;
-    type: 'crop' | 'disease' | 'marketplace_listing' | 'farmer';
+    type: 'crop' | 'disease' | 'farmer';
     title: string;
     content: string;
     tags: string[];
@@ -124,52 +121,7 @@ export class SearchEngineService implements ISearchEngine {
       }
     }
 
-    // 2. Fetch live database records (marketplace & verified farmers)
-    try {
-      if (category === 'all' || category === 'marketplace') {
-        const liveListings = await db
-          .select()
-          .from(marketplaceListings)
-          .where(
-            query
-              ? or(
-                  ilike(marketplaceListings.cropName, `%${query}%`),
-                  ilike(marketplaceListings.variety, `%${query}%`),
-                  ilike(marketplaceListings.description, `%${query}%`)
-                )
-              : undefined
-          )
-          .limit(30);
-
-        for (const l of liveListings) {
-          const docId = `listing-${l.id}`;
-          this.documents.set(docId, {
-            id: l.id.toString(),
-            type: 'marketplace_listing',
-            title: `${l.cropName} (${l.variety || 'Standard'})`,
-            content: `${l.cropName} ${l.variety || ''} ${l.description || ''} ${l.district || ''} ${l.province}`,
-            tags: [l.cropName.toLowerCase(), l.province.toLowerCase()],
-            metadata: {
-              price: l.pricePkr,
-              unit: l.unit,
-              quantity: l.quantity,
-              province: l.province,
-              district: l.district,
-              images: l.images,
-              sellerName: l.farmerName,
-              sellerPhone: l.farmerPhone,
-              isVerifiedSeller: l.isSellerVerified,
-              status: l.status,
-            },
-          });
-          matchedScores.set(docId, (matchedScores.get(docId) || 0) + 2.5);
-        }
-      }
-    } catch (e) {
-      console.warn('[SearchEngine] Database query fallback:', e);
-    }
-
-    // 3. Assemble and rank results
+    // 2. Assemble and rank results
     const results: SearchResultItem[] = [];
     const facets = {
       provinces: {} as Record<string, number>,
@@ -181,7 +133,6 @@ export class SearchEngineService implements ISearchEngine {
       if (!doc) continue;
 
       if (category !== 'all') {
-        if (category === 'marketplace' && doc.type !== 'marketplace_listing') continue;
         if (category === 'crops' && doc.type !== 'crop') continue;
         if (category === 'diseases' && doc.type !== 'disease') continue;
         if (category === 'farmers' && doc.type !== 'farmer') continue;

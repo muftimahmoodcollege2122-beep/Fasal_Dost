@@ -33,8 +33,6 @@ export async function detectDisease(imageBase64: string, cropName = '', language
     prevention_en: result.prevention_en,
     prevention_ur: result.prevention_ur,
     prevention_localized: result.prevention_localized,
-    ai_provider: result.ai_provider,
-    ai_model: result.ai_model,
     language: result.language || language,
     diseases: (result.diseases || []).map((d) => ({
       disease_name_en: d.disease_name_en,

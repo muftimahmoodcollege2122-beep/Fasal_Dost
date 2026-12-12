@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // server/modules/storage/storage.routes.ts
-// API routes for uploading seller verification documents and listing media
+// API routes for uploading media assets
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Router, Request, Response } from 'express';

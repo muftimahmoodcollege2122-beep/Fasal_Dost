@@ -5,18 +5,15 @@
 
 export interface SearchQueryDto {
   q?: string;
-  category?: 'all' | 'crops' | 'diseases' | 'marketplace' | 'farmers';
+  category?: 'all' | 'crops' | 'diseases' | 'farmers';
   province?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  verifiedOnly?: boolean;
   limit?: number;
   offset?: number;
 }
 
 export interface SearchResultItem {
   id: string;
-  type: 'crop' | 'disease' | 'marketplace_listing' | 'farmer';
+  type: 'crop' | 'disease' | 'farmer';
   title: string;
   subtitle?: string;
   description?: string;

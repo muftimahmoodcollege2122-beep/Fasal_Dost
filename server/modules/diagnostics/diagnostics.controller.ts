@@ -45,9 +45,6 @@ export class DiagnosticsController {
         rejectionCode: result.rejection_code,
         provider: result.ai_provider,
         model: result.ai_model,
-        scansToday: result.scans_today,
-        scansRemaining: result.scans_remaining,
-        dailyLimit: result.daily_limit,
       });
     } catch (error) {
       next(error);
@@ -96,17 +93,6 @@ export class DiagnosticsController {
       const userId = req.user?.uid || (req.headers['x-user-uid'] as string) || 'guest';
       await diagnosticsService.clearHistory(userId);
       sendResponse(res, { cleared: true });
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  public async getDailyQuotaStatus(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const userId = req.user?.uid || (req.headers['x-user-uid'] as string) || undefined;
-      const clientIp = req.ip || req.socket.remoteAddress || '127.0.0.1';
-      const status = await diagnosticsService.getDailyScanStatus(userId, clientIp);
-      sendResponse(res, status, 200);
     } catch (error) {
       next(error);
     }

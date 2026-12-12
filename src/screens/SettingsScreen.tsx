@@ -1,46 +1,35 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // src/screens/SettingsScreen.tsx
-// Professional Minimalist Settings Screen (Clean Black & White Design)
+// Account & Settings Hub (4 tabs: Profile, Scans, Preferences, Security)
+// Clean Monochrome Black & White Theme
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
 import {
   User,
-  MapPin,
-  Sprout,
   Phone,
   Mail,
-  ShieldCheck,
   Calendar,
   ChevronRight,
   Trash2,
   Camera,
-  Languages,
   LogOut,
   CheckCircle2,
   ArrowLeft,
   Save,
   RefreshCw,
-  AlertTriangle,
   Leaf,
-  Cpu,
-  Key,
-  Crown,
+  AlertTriangle,
 } from 'lucide-react';
-import { Language, t, PROVINCES, CROPS, SUPPORTED_LANGUAGES } from '../utils/i18n';
+import { Language, PROVINCES, CROPS, SUPPORTED_LANGUAGES } from '../utils/i18n';
 import {
   getFarmerProfile,
   saveFarmerProfile,
   getHistory,
   deleteHistoryItem,
   clearHistory,
-  FarmerProfile,
   HistoryItem,
   setLang,
-  getOpenRouterApiKey,
-  setOpenRouterApiKey,
-  getOpenRouterModel,
-  setOpenRouterModel,
 } from '../utils/store';
 import { auth } from '../utils/firebase';
 
@@ -62,9 +51,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSignOut,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
-  const [isSellerVerifiedState, setIsSellerVerifiedState] = useState(false);
 
-  // ── Profile State ──────────────────────────────────────────────────────────
+  // Profile State
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -76,10 +64,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState('');
 
-  // ── Recent Scans State ─────────────────────────────────────────────────────
+  // Recent Scans State
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
   const [loadingScans, setLoadingScans] = useState(false);
   const [clearingScans, setClearingScans] = useState(false);
+  const [clearModalOpen, setClearModalOpen] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -96,7 +85,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       setTehsil(profile.tehsil || '');
       setLandSize(profile.landSize || '');
       setSelectedCrops(Array.isArray(profile.crops) ? profile.crops : []);
-      setIsSellerVerifiedState(!!profile.isSellerVerified);
     }
     const currentAuth = auth.currentUser;
     if (currentAuth?.email) {
@@ -152,11 +140,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleClearAllScans = async () => {
-    if (!window.confirm('Delete all diagnostic scan history?')) return;
     setClearingScans(true);
     await clearHistory();
     setRecentScans([]);
     setClearingScans(false);
+    setClearModalOpen(false);
   };
 
   const openScanResult = (scan: HistoryItem) => {
@@ -183,15 +171,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   return (
-    <div className="flex flex-col min-h-full pb-10">
+    <div className="flex flex-col min-h-full pb-8 space-y-4">
       {/* Top Header */}
-      <div className="flex items-center justify-between py-2 mb-4 border-b border-neutral-200 pb-3">
+      <div className="flex items-center justify-between py-2 border-b border-neutral-200 pb-3">
         <button
           type="button"
           onClick={onBack}
-          className="w-10 h-10 rounded-full border border-neutral-200 bg-white flex items-center justify-center text-neutral-900 hover:bg-neutral-100 transition active:scale-95 cursor-pointer"
+          className="w-10 h-10 rounded-full border border-neutral-200 bg-white flex items-center justify-center text-neutral-900 hover:bg-neutral-50 active:scale-95 transition-all cursor-pointer"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
         </button>
 
         <h1 className="text-base font-extrabold text-neutral-900">
@@ -201,79 +189,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="w-10" />
       </div>
 
-      {/* Subscription Banner */}
-      <button
-        type="button"
-        onClick={() => onNavigate('Subscription')}
-        className="w-full mb-4 p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between shadow-2xs border border-slate-800 hover:bg-slate-800 transition active:scale-[0.98] cursor-pointer"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center shrink-0 font-extrabold border border-white/10">
-            <Crown className="w-5 h-5 text-emerald-400" />
-          </div>
-          <div className="text-left">
-            <div className="font-extrabold text-sm text-white">
-              {lang === 'ur' ? 'فضل دوست پریمیم پیکجز' : 'FasalDost Subscription Plans'}
-            </div>
-            <div className="text-xs text-slate-300 font-medium">
-              {lang === 'ur' ? '7 مفت اسکینز | گولڈ (250 اسکینز/ماہ)، ڈائمنڈ اور لامحدود' : 'Free 7 Scans | Gold (250/mo), Diamond & Unlimited'}
-            </div>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-slate-400 rtl:rotate-180" />
-      </button>
-
-      {/* Tabs Navigation */}
-      <div className="grid grid-cols-4 gap-1 p-1 bg-neutral-100 rounded-2xl mb-5 border border-neutral-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('profile')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'profile'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Profile
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('scans')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'scans'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Scans ({recentScans.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('preferences')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'preferences'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Preferences
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'security'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Security
-        </button>
+      {/* 4 Tabs Navigation */}
+      <div className="grid grid-cols-4 gap-1 p-1 bg-neutral-100 rounded-2xl border border-neutral-200">
+        {(
+          [
+            { key: 'profile', label: 'Profile' },
+            { key: 'scans', label: `Scans (${recentScans.length})` },
+            { key: 'preferences', label: 'Preferences' },
+            { key: 'security', label: 'Security' },
+          ] as { key: SettingsTab; label: string }[]
+        ).map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`py-2 px-1 text-[11px] font-bold rounded-xl transition-all cursor-pointer text-center truncate ${
+                active
+                  ? 'bg-neutral-900 text-white'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* ── Tab 1: Farmer Profile ────────────────────────────────────────── */}
+      {/* Tab 1: Farmer Profile */}
       {activeTab === 'profile' && (
-        <form onSubmit={handleSaveProfile} className="space-y-4">
+        <form onSubmit={handleSaveProfile} className="space-y-3.5">
           {profileSuccessMsg && (
             <div className="p-3 rounded-2xl bg-neutral-100 border border-neutral-300 text-neutral-900 text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-neutral-900" />
@@ -282,93 +228,66 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           )}
 
           <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-                Personal Information
-              </h3>
-              {isSellerVerifiedState ? (
-                <div className="inline-flex items-center gap-1 bg-neutral-100 border border-neutral-300 text-neutral-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3 h-3 text-neutral-900" />
-                  <span>Verified Farmer</span>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('SellerVerification')}
-                  className="text-[10px] font-bold text-neutral-900 underline cursor-pointer"
-                >
-                  Verify Seller Identity →
-                </button>
-              )}
-            </div>
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
+              Personal Information
+            </h3>
 
-            {/* Name */}
             <div>
-              <label className="block text-xs font-bold text-neutral-800 mb-1 flex items-center justify-between">
-                <span>Full Name *</span>
-                {isSellerVerifiedState && (
-                  <span className="text-[10px] text-neutral-900 font-bold flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-neutral-900" />
-                    <span>Verified</span>
-                  </span>
-                )}
+              <label className="block text-xs font-bold text-neutral-800 mb-1">
+                Full Name *
               </label>
               <div className="relative">
-                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Muhammad Aslam"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  className="w-full h-11 pl-9 pr-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
             </div>
 
-            {/* Phone */}
             <div>
               <label className="block text-xs font-bold text-neutral-800 mb-1">
                 Phone Number
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0300 1234567"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  className="w-full h-11 pl-9 pr-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
             </div>
 
-            {/* Email (Readonly) */}
             {email && (
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
                   Registered Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input
                     type="email"
                     disabled
                     value={email}
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-neutral-100 text-xs text-neutral-500"
+                    className="w-full h-11 pl-9 pr-3 rounded-xl border border-neutral-200 bg-neutral-100 text-xs text-neutral-500"
                   />
                 </div>
               </div>
             )}
           </div>
 
-          {/* Location & Land */}
           <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
               Farm & Land Details
             </h3>
 
-            {/* Province */}
             <div>
               <label className="block text-xs font-bold text-neutral-800 mb-1">
                 Province
@@ -376,7 +295,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <select
                 value={province}
                 onChange={(e) => setProvince(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                className="w-full h-11 px-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
               >
                 <option value="">Select Province</option>
                 {PROVINCES.map((p) => (
@@ -387,7 +306,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </select>
             </div>
 
-            {/* District & Tehsil */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
@@ -398,7 +316,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   placeholder="e.g. Faisalabad"
-                  className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  className="w-full h-11 px-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
 
@@ -411,12 +329,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   value={tehsil}
                   onChange={(e) => setTehsil(e.target.value)}
                   placeholder="e.g. Jaranwala"
-                  className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  className="w-full h-11 px-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
             </div>
 
-            {/* Land Size */}
             <div>
               <label className="block text-xs font-bold text-neutral-800 mb-1">
                 Farm Size (Acres)
@@ -427,13 +344,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 value={landSize}
                 onChange={(e) => setLandSize(e.target.value)}
                 placeholder="e.g. 12"
-                className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                className="w-full h-11 px-3 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:border-neutral-900"
               />
             </div>
           </div>
 
-          {/* Primary Crops */}
-          <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
+          <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-2.5">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
               Primary Crops Cultivated
             </h3>
@@ -445,7 +361,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     key={c.en}
                     type="button"
                     onClick={() => toggleCrop(c.en)}
-                    className={`p-2.5 rounded-xl text-xs font-bold border transition text-left flex items-center justify-between cursor-pointer ${
+                    className={`p-2.5 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${
                       selected
                         ? 'border-neutral-900 bg-neutral-900 text-white'
                         : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
@@ -459,11 +375,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={savingProfile}
-            className="w-full h-12 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-xs"
+            className="w-full h-12 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
           >
             {savingProfile ? (
               <>
@@ -480,9 +395,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </form>
       )}
 
-      {/* ── Tab 2: Recent Disease Scans ─────────────────────────────────── */}
+      {/* Tab 2: Recent Disease Scans */}
       {activeTab === 'scans' && (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
               Diagnostic Scan History
@@ -490,7 +405,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {recentScans.length > 0 && (
               <button
                 type="button"
-                onClick={handleClearAllScans}
+                onClick={() => setClearModalOpen(true)}
                 disabled={clearingScans}
                 className="text-xs font-bold text-neutral-600 hover:text-neutral-900 flex items-center gap-1 cursor-pointer"
               >
@@ -502,11 +417,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           {loadingScans ? (
             <div className="py-12 flex flex-col items-center justify-center text-neutral-400 gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-neutral-600" />
+              <RefreshCw className="w-5 h-5 animate-spin text-neutral-600" />
               <p className="text-xs font-semibold">Loading scan history...</p>
             </div>
           ) : recentScans.length === 0 ? (
-            <div className="p-8 rounded-2xl border border-neutral-200 bg-white text-center flex flex-col items-center justify-center">
+            <div className="p-7 rounded-2xl border border-neutral-200 bg-white text-center flex flex-col items-center justify-center">
               <div className="w-12 h-12 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-600 mb-3">
                 <Camera className="w-6 h-6" />
               </div>
@@ -519,7 +434,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('Scan')}
-                className="px-4 py-2 rounded-xl bg-neutral-900 text-white font-bold text-xs flex items-center gap-2 hover:bg-neutral-800 transition active:scale-95 cursor-pointer shadow-xs"
+                className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white font-bold text-xs flex items-center gap-2 cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 <span>Start Crop Scan</span>
@@ -531,15 +446,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 const isHealthy = scan.result?.is_healthy;
                 const primaryDisease = scan.result?.diseases?.[0];
                 const rawConf = primaryDisease?.confidence ?? scan.result?.overall_confidence;
-                const confidence = rawConf != null
-                  ? (rawConf > 1 ? Math.round(rawConf) : Math.round(rawConf * 100))
-                  : null;
+                const confidence =
+                  rawConf != null
+                    ? rawConf > 1
+                      ? Math.round(rawConf)
+                      : Math.round(rawConf * 100)
+                    : null;
 
                 return (
                   <div
                     key={scan.id}
                     onClick={() => openScanResult(scan)}
-                    className="p-3.5 rounded-2xl border border-neutral-200 bg-white hover:border-neutral-400 transition cursor-pointer flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition-all cursor-pointer flex items-center justify-between gap-2.5"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800 shrink-0">
@@ -547,11 +465,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       </div>
 
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <span className="text-xs font-extrabold text-neutral-900 truncate">
                             {scan.cropName || 'Crop'}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
+                          <span className="px-1.5 py-0.5 rounded-xs bg-neutral-100 border border-neutral-200 text-[9px] font-bold text-neutral-800">
                             {isHealthy ? 'Healthy' : 'Disease Detected'}
                           </span>
                         </div>
@@ -562,13 +480,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             : primaryDisease?.disease_name_en || 'Diagnosed'}
                         </p>
 
-                        <div className="flex items-center gap-3 text-[10px] text-neutral-400 mt-1">
+                        <div className="flex items-center gap-1.5 text-[10px] text-neutral-400 mt-1">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
                             {formatDate(scan.date)}
                           </span>
-                          <span>•</span>
-                          <span>{confidence}% Confidence</span>
+                          {confidence !== null && (
+                            <>
+                              <span>•</span>
+                              <span>{confidence}% Confidence</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -577,7 +499,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <button
                         type="button"
                         onClick={(e) => handleDeleteScan(scan.id, e)}
-                        className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-neutral-100 text-neutral-500 hover:text-neutral-900 flex items-center justify-center transition cursor-pointer"
+                        className="w-8 h-8 rounded-lg border border-neutral-200 text-neutral-500 hover:text-neutral-900 flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -591,144 +513,123 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       )}
 
-      {/* ── Tab 3: Preferences ───────────────────────────────────────────── */}
+      {/* Tab 3: Preferences */}
       {activeTab === 'preferences' && (
-        <div className="space-y-4">
-          {/* Language Selection Card */}
-          <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <div>
-              <h4 className="text-xs font-bold text-neutral-900">
-                Application Language / زبان کا انتخاب
-              </h4>
-              <p className="text-[10px] text-neutral-400">
-                Select your preferred language (Top global languages & Urdu)
-              </p>
-            </div>
+        <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3.5">
+          <div>
+            <h4 className="text-xs font-bold text-neutral-900">
+              Application Language / زبان کا انتخاب
+            </h4>
+            <p className="text-[10px] text-neutral-400 mt-0.5">
+              Select your preferred language (Top global languages & Urdu)
+            </p>
+          </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {SUPPORTED_LANGUAGES.map((langItem) => {
-                const isSelected = lang === langItem.code;
-                return (
-                  <button
-                    key={langItem.code}
-                    type="button"
-                    onClick={() => {
-                      setLang(langItem.code);
-                      if (onLanguageChange) {
-                        onLanguageChange(langItem.code);
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left flex flex-col justify-between transition cursor-pointer ${
-                      isSelected
-                        ? 'border-neutral-900 bg-neutral-900 text-white shadow-xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900'
+          <div className="grid grid-cols-2 gap-2">
+            {SUPPORTED_LANGUAGES.map((langItem) => {
+              const isSelected = lang === langItem.code;
+              return (
+                <button
+                  key={langItem.code}
+                  type="button"
+                  onClick={() => {
+                    setLang(langItem.code);
+                    if (onLanguageChange) {
+                      onLanguageChange(langItem.code);
+                    }
+                  }}
+                  className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-neutral-900 bg-neutral-900 text-white'
+                      : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full mb-0.5">
+                    <span
+                      className={`text-xs font-bold ${
+                        isSelected ? 'text-white' : 'text-neutral-900'
+                      }`}
+                    >
+                      {langItem.name}
+                    </span>
+                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
+                  </div>
+                  <span
+                    className={`text-xs font-black ${
+                      isSelected ? 'text-white' : 'text-neutral-900'
                     }`}
                   >
-                    <div className="flex items-center justify-between w-full mb-0.5">
-                      <span className="text-xs font-bold">{langItem.name}</span>
-                      {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
-                    </div>
-                    <span className={`text-xs font-black ${isSelected ? 'text-white' : 'text-neutral-900'}`}>
-                      {langItem.native}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {langItem.native}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* ── Tab 4: Account & Security ─────────────────────────────────────── */}
+      {/* Tab 4: Security */}
       {activeTab === 'security' && (
-        <div className="space-y-4">
-          {/* Quick Actions */}
-          <div className="space-y-2">
-            {/* Seller Verification Action */}
-            <button
-              type="button"
-              onClick={() => onNavigate('SellerVerification')}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h4 className="text-xs font-bold text-neutral-900">
-                      Seller CNIC Verification
-                    </h4>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
-                      {isSellerVerifiedState ? 'Verified' : 'Unverified'}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-neutral-400">
-                    {isSellerVerifiedState
-                      ? 'CNIC and identity card authenticated'
-                      : 'Verify CNIC to unlock marketplace selling'}
-                  </p>
-                </div>
+        <div className="space-y-3.5">
+          <button
+            type="button"
+            onClick={() => onNavigate('FarmerProfile', { onboarding: false })}
+            className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition-all text-left flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
+                <User className="w-4 h-4" />
               </div>
-              <ChevronRight className="w-4 h-4 text-neutral-400 rtl:rotate-180" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('FarmerProfile', { onboarding: false })}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <User className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-neutral-900">
-                    Open Onboarding Wizard
-                  </h4>
-                  <p className="text-[10px] text-neutral-400">
-                    Revisit step-by-step land & crop setup
-                  </p>
-                </div>
+              <div>
+                <h4 className="text-xs font-bold text-neutral-900">
+                  Open Onboarding Wizard
+                </h4>
+                <p className="text-[10px] text-neutral-400 mt-0.5">
+                  Revisit step-by-step land & crop setup
+                </p>
               </div>
-              <ChevronRight className="w-4 h-4 text-neutral-400 rtl:rotate-180" />
-            </button>
+            </div>
+            <ChevronRight className="w-4 h-4 text-neutral-400 rtl:rotate-180" />
+          </button>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('Marketplace')}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <Sprout className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-neutral-900">
-                    Kisan Marketplace
-                  </h4>
-                  <p className="text-[10px] text-neutral-400">
-                    Manage your produce and crop listings
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-neutral-400" />
-            </button>
-          </div>
-
-          {/* Sign Out Button */}
           {onSignOut && (
-            <div className="pt-2">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="w-full h-11 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Clear All Scans Modal */}
+      {clearModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-xs w-full p-5 text-center space-y-3.5">
+            <div className="w-11 h-11 rounded-xl bg-neutral-100 flex items-center justify-center mx-auto text-neutral-900">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <p className="text-xs font-bold text-neutral-900">
+              Delete all diagnostic scan history?
+            </p>
+            <div className="flex gap-2">
               <button
-                type="button"
-                onClick={onSignOut}
-                className="w-full h-11 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={handleClearAllScans}
+                className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white font-bold text-xs cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
-                <span>Sign Out</span>
+                Delete All
+              </button>
+              <button
+                onClick={() => setClearModalOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-neutral-200 text-neutral-700 font-semibold text-xs hover:bg-neutral-50 cursor-pointer"
+              >
+                Cancel
               </button>
             </div>
-          )}
+          </div>
         </div>
       )}
     </div>

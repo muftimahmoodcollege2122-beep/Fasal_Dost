@@ -1,55 +1,181 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/utils/api.ts
-// Crop disease detection AI engine: routes to modular backend with database storage
+// mobile/utils/api.ts
+// Typed API Client for FasalDost Mobile Application (Android & iOS)
+// Mirrors src/shared/services/apiClient.ts
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DetectionResult } from './store';
-import { apiClient } from '../shared/apiClient';
+export const API_BASE_URL =
+  typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'https://ais-dev-hexsq6a75nx3v7mukdbtq4-171051146732.asia-southeast1.run.app';
 
-export async function detectDisease(imageBase64: string, cropName = '', language = 'en'): Promise<DetectionResult> {
-  if (!imageBase64 || typeof imageBase64 !== 'string') {
-    throw new Error('No crop image provided for diagnostic scan');
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: any;
+  };
+  meta?: any;
+}
+
+let activeUid = `farmer_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+export const getMobileUserUid = (): string => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('fd_farmer_id_v1');
+      if (saved) {
+        activeUid = saved;
+        return saved;
+      }
+      localStorage.setItem('fd_farmer_id_v1', activeUid);
+    }
+  } catch {}
+  return activeUid;
+};
+
+export const setMobileUserUid = (uid: string) => {
+  activeUid = uid;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('fd_farmer_id_v1', uid);
+    }
+  } catch {}
+};
+
+class MobileApiClient {
+  private async request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+    const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+    const uid = getMobileUserUid();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-client-platform': 'mobile-expo',
+      'x-user-uid': uid,
+      ...(options?.headers as Record<string, string>),
+    };
+
+    const res = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    const body: ApiResponse<T> = await res.json();
+    if (!res.ok || !body.success) {
+      const err: any = new Error(body.error?.message || `Request failed with status ${res.status}`);
+      err.code = body.error?.code;
+      throw err;
+    }
+
+    return body.data as T;
   }
 
-  // Route through modular monolith backend with PostgreSQL diagnostic scan record
-  const result = await apiClient.diagnostics.scan(imageBase64, cropName, language);
-  if (!result) {
-    throw new Error('Could not analyze leaf image. Please ensure good lighting and clear focus.');
-  }
+  public auth = {
+    getMe: async (): Promise<any> => {
+      return this.request('/api/auth/me');
+    },
+    syncUser: async (data: {
+      uid: string;
+      email?: string;
+      phone?: string;
+      displayName?: string;
+      photoUrl?: string;
+    }): Promise<any> => {
+      return this.request('/api/auth/sync', {
+        method: 'POST',
+        body: JSON.stringify({ ...data, platform: 'mobile-expo' }),
+      });
+    },
+    sendEmailOtp: async (email: string, farmerName?: string): Promise<any> => {
+      return this.request('/api/auth/send-email-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, farmerName }),
+      });
+    },
+    verifyEmailOtp: async (email: string, otp: string): Promise<any> => {
+      return this.request('/api/auth/verify-email-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, otp }),
+      });
+    },
+    register: async (data: {
+      firstName: string;
+      middleName?: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      password: string;
+      otp: string;
+    }): Promise<any> => {
+      return this.request('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    login: async (email: string, password?: string): Promise<any> => {
+      return this.request('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+    },
+  };
 
-  return {
-    is_valid_plant: result.is_valid_plant ?? true,
-    is_image_clear: result.is_image_clear ?? true,
-    rejection_code: result.rejection_code || 'NONE',
-    rejection_reason_en: result.rejection_reason_en,
-    rejection_reason_ur: result.rejection_reason_ur,
-    rejection_reason_localized: result.rejection_reason_localized,
-    image_quality: result.image_quality || 'good',
-    crop_detected_en: result.crop_detected_en,
-    crop_detected_ur: result.crop_detected_ur,
-    crop_detected_localized: result.crop_detected_localized,
-    overall_confidence: result.overall_confidence,
-    is_healthy: result.is_healthy,
-    prevention_en: result.prevention_en,
-    prevention_ur: result.prevention_ur,
-    prevention_localized: result.prevention_localized,
-    ai_provider: result.ai_provider,
-    ai_model: result.ai_model,
-    language: result.language || language,
-    diseases: (result.diseases || []).map((d) => ({
-      disease_name_en: d.disease_name_en,
-      disease_name_ur: d.disease_name_ur,
-      disease_name_localized: d.disease_name_localized,
-      severity: d.severity,
-      confidence: d.confidence,
-      description_en: d.description_en,
-      description_localized: d.description_localized,
-      symptoms_en: d.symptoms_en,
-      symptoms_localized: d.symptoms_localized,
-      treatment_en: d.treatment_en,
-      treatment_localized: d.treatment_localized,
-      urgency_en: d.urgency_en,
-      urgency_localized: d.urgency_localized,
-    })),
+  public diagnostics = {
+    scan: async (
+      imageBase64: string,
+      cropName = '',
+      language = 'en',
+      province?: string,
+      district?: string
+    ): Promise<any> => {
+      return this.request('/api/diagnostics/scan', {
+        method: 'POST',
+        headers: { 'x-app-language': language },
+        body: JSON.stringify({ imageBase64, cropName, language, province, district }),
+      });
+    },
+    synthesizeSpeech: async (
+      text: string,
+      language = 'ur',
+      voiceName?: string
+    ): Promise<{ audioBase64: string; mimeType: string }> => {
+      return this.request('/api/diagnostics/tts', {
+        method: 'POST',
+        headers: { 'x-app-language': language },
+        body: JSON.stringify({ text, language, voiceName }),
+      });
+    },
+    getHistory: async (limit = 50): Promise<any[]> => {
+      return this.request(`/api/diagnostics/history?limit=${limit}`);
+    },
+    deleteScan: async (scanCode: string): Promise<boolean> => {
+      await this.request(`/api/diagnostics/history/${scanCode}`, { method: 'DELETE' });
+      return true;
+    },
+    clearHistory: async (): Promise<boolean> => {
+      await this.request('/api/diagnostics/history', { method: 'DELETE' });
+      return true;
+    },
+    getCrops: async (): Promise<string[]> => {
+      const res = await this.request<{ crops: string[] }>('/api/diagnostics/crops');
+      return res.crops;
+    },
+  };
+
+  public farmers = {
+    getProfile: async (uid?: string): Promise<any> => {
+      const targetUid = uid || getMobileUserUid();
+      return this.request(`/api/farmers/profile/${targetUid}`);
+    },
+    updateProfile: async (uid: string | undefined, data: any): Promise<any> => {
+      const targetUid = uid || getMobileUserUid();
+      return this.request(`/api/farmers/profile/${targetUid}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+    },
   };
 }
+
+export const mobileApi = new MobileApiClient();

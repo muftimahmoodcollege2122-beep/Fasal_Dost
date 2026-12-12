@@ -1,72 +1,65 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/SettingsScreen.tsx
-// Professional Minimalist Settings Screen (Clean Black & White Design)
+// mobile/screens/SettingsScreen.tsx
+// Account & Settings Hub (4 tabs: Profile, Scans, Preferences, Security)
+// Clean Monochrome Black & White Theme (Identical to src/screens/SettingsScreen.tsx)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
-import { confirmAsync } from '../utils/native';
-import { Box, Btn, Inp, Opt, Sel, T } from '../ui/web';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  ActivityIndicator,
+  Modal,
+} from 'react-native';
 import {
   User,
-  MapPin,
-  Sprout,
   Phone,
   Mail,
-  ShieldCheck,
   Calendar,
   ChevronRight,
   Trash2,
   Camera,
-  Languages,
   LogOut,
   CheckCircle2,
   ArrowLeft,
   Save,
-  RefreshCw,
-  AlertTriangle,
   Leaf,
-  Cpu,
-  Key,
-  Crown,
-} from '../ui/icons';
-import { Language, t, PROVINCES, CROPS, SUPPORTED_LANGUAGES } from '../utils/i18n';
+  AlertTriangle,
+} from 'lucide-react-native';
+import { Language, PROVINCES, CROPS, SUPPORTED_LANGUAGES } from '../utils/i18n';
 import {
   getFarmerProfile,
   saveFarmerProfile,
   getHistory,
   deleteHistoryItem,
   clearHistory,
-  FarmerProfile,
   HistoryItem,
   setLang,
-  getOpenRouterApiKey,
-  setOpenRouterApiKey,
-  getOpenRouterModel,
-  setOpenRouterModel,
+  getRegisteredEmail,
 } from '../utils/store';
-import { auth } from '../utils/firebase';
-
-interface SettingsScreenProps {
-  lang: Language;
-  onLanguageChange?: (lang: Language) => void;
-  onNavigate: (screen: string, params?: any) => void;
-  onBack: () => void;
-  onSignOut?: () => void;
-}
 
 type SettingsTab = 'profile' | 'scans' | 'preferences' | 'security';
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+export function SettingsScreen({
   lang,
   onLanguageChange,
   onNavigate,
   onBack,
   onSignOut,
-}) => {
+}: {
+  lang: Language;
+  onLanguageChange?: (lang: Language) => void;
+  onNavigate: (screen: string, params?: any) => void;
+  onBack: () => void;
+  onSignOut?: () => void;
+}) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
-  const [isSellerVerifiedState, setIsSellerVerifiedState] = useState(false);
 
-  // ── Profile State ──────────────────────────────────────────────────────────
+  // Profile State
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -78,10 +71,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState('');
 
-  // ── Recent Scans State ─────────────────────────────────────────────────────
+  // Recent Scans State
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
   const [loadingScans, setLoadingScans] = useState(false);
   const [clearingScans, setClearingScans] = useState(false);
+  const [clearModalOpen, setClearModalOpen] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -93,16 +87,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     if (profile) {
       setName(profile.name || '');
       setPhone(profile.phone || '');
+      setEmail(profile.email || getRegisteredEmail() || '');
       setProvince(profile.province || '');
       setDistrict(profile.district || '');
       setTehsil(profile.tehsil || '');
       setLandSize(profile.landSize || '');
       setSelectedCrops(Array.isArray(profile.crops) ? profile.crops : []);
-      setIsSellerVerifiedState(!!profile.isSellerVerified);
-    }
-    const currentAuth = auth.currentUser;
-    if (currentAuth?.email) {
-      setEmail(currentAuth.email);
+    } else if (getRegisteredEmail()) {
+      setEmail(getRegisteredEmail());
     }
   };
 
@@ -116,16 +108,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveProfile = async () => {
     if (!name.trim()) return;
-
     setSavingProfile(true);
     setProfileSuccessMsg('');
 
     const ok = await saveFarmerProfile({
       name: name.trim(),
       phone: phone.trim(),
+      email: email || undefined,
       province,
       district: district.trim(),
       tehsil: tehsil.trim(),
@@ -147,18 +138,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     );
   };
 
-  const handleDeleteScan = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteScan = async (id: string) => {
     await deleteHistoryItem(id);
     setRecentScans((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handleClearAllScans = async () => {
-    if (!(await confirmAsync('Delete all diagnostic scan history?'))) return;
     setClearingScans(true);
     await clearHistory();
     setRecentScans([]);
     setClearingScans(false);
+    setClearModalOpen(false);
   };
 
   const openScanResult = (scan: HistoryItem) => {
@@ -185,554 +175,773 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   return (
-    <Box className="flex flex-col min-h-full pb-10">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       {/* Top Header */}
-      <Box className="flex items-center justify-between py-2 mb-4 border-b border-neutral-200 pb-3">
-        <Btn
-          type="button"
-          onClick={onBack}
-          className="w-10 h-10 rounded-full border border-neutral-200 bg-white flex items-center justify-center text-neutral-900 hover:bg-neutral-100 transition active:scale-95 cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Btn>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.headerBtn} onPress={onBack}>
+          <ArrowLeft size={16} color="#171717" />
+        </TouchableOpacity>
 
-        <T className="text-base font-extrabold text-neutral-900">
-          Account & Settings
-        </T>
+        <Text style={styles.headerTitle}>Account & Settings</Text>
 
-        <Box className="w-10" />
-      </Box>
+        <View style={{ width: 40 }} />
+      </View>
 
-      {/* Subscription Banner */}
-      <Btn
-        type="button"
-        onClick={() => onNavigate('Subscription')}
-        className="w-full mb-4 p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between shadow-2xs border border-slate-800 hover:bg-slate-800 transition active:scale-[0.98] cursor-pointer"
-      >
-        <Box className="flex items-center gap-3">
-          <Box className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center shrink-0 font-extrabold border border-white/10">
-            <Crown className="w-5 h-5 text-emerald-400" />
-          </Box>
-          <Box className="text-left">
-            <Box className="font-extrabold text-sm text-white">
-              {lang === 'ur' ? 'فضل دوست پریمیم پیکجز' : 'FasalDost Subscription Plans'}
-            </Box>
-            <Box className="text-xs text-slate-300 font-medium">
-              {lang === 'ur' ? '7 مفت اسکینز | گولڈ (250 اسکینز/ماہ)، ڈائمنڈ اور لامحدود' : 'Free 7 Scans | Gold (250/mo), Diamond & Unlimited'}
-            </Box>
-          </Box>
-        </Box>
-        <ChevronRight className="w-5 h-5 text-slate-400 rtl:rotate-180" />
-      </Btn>
+      {/* 4 Tabs Navigation */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity
+          style={[styles.tabBtn, activeTab === 'profile' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('profile')}
+        >
+          <Text
+            style={[styles.tabText, activeTab === 'profile' && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            Profile
+          </Text>
+        </TouchableOpacity>
 
-      {/* Tabs Navigation */}
-      <Box className="grid grid-cols-4 gap-1 p-1 bg-neutral-100 rounded-2xl mb-5 border border-neutral-200">
-        <Btn
-          type="button"
-          onClick={() => setActiveTab('profile')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'profile'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
+        <TouchableOpacity
+          style={[styles.tabBtn, activeTab === 'scans' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('scans')}
         >
-          Profile
-        </Btn>
-        <Btn
-          type="button"
-          onClick={() => setActiveTab('scans')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'scans'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Scans ({recentScans.length})
-        </Btn>
-        <Btn
-          type="button"
-          onClick={() => setActiveTab('preferences')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'preferences'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Preferences
-        </Btn>
-        <Btn
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`py-2 px-1 text-xs font-bold rounded-xl transition cursor-pointer text-center ${
-            activeTab === 'security'
-              ? 'bg-neutral-900 text-white shadow-xs'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Security
-        </Btn>
-      </Box>
+          <Text
+            style={[styles.tabText, activeTab === 'scans' && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            Scans ({recentScans.length})
+          </Text>
+        </TouchableOpacity>
 
-      {/* ── Tab 1: Farmer Profile ────────────────────────────────────────── */}
+        <TouchableOpacity
+          style={[styles.tabBtn, activeTab === 'preferences' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('preferences')}
+        >
+          <Text
+            style={[styles.tabText, activeTab === 'preferences' && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            Preferences
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.tabBtn, activeTab === 'security' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('security')}
+        >
+          <Text
+            style={[styles.tabText, activeTab === 'security' && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            Security
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Tab 1: Farmer Profile */}
       {activeTab === 'profile' && (
-        <Box onSubmit={handleSaveProfile} className="space-y-4">
-          {profileSuccessMsg && (
-            <Box className="p-3 rounded-2xl bg-neutral-100 border border-neutral-300 text-neutral-900 text-xs font-semibold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-neutral-900" />
-              <T>{profileSuccessMsg}</T>
-            </Box>
-          )}
+        <View style={{ gap: 14 }}>
+          {profileSuccessMsg ? (
+            <View style={styles.successBanner}>
+              <CheckCircle2 size={16} color="#171717" />
+              <Text style={styles.successText}>{profileSuccessMsg}</Text>
+            </View>
+          ) : null}
 
-          <Box className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <Box className="flex items-center justify-between">
-              <T className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-                Personal Information
-              </T>
-              {isSellerVerifiedState ? (
-                <Box className="inline-flex items-center gap-1 bg-neutral-100 border border-neutral-300 text-neutral-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3 h-3 text-neutral-900" />
-                  <T>Verified Farmer</T>
-                </Box>
-              ) : (
-                <Btn
-                  type="button"
-                  onClick={() => onNavigate('SellerVerification')}
-                  className="text-[10px] font-bold text-neutral-900 underline cursor-pointer"
-                >
-                  Verify Seller Identity →
-                </Btn>
-              )}
-            </Box>
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionHeading}>Personal Information</Text>
 
-            {/* Name */}
-            <Box>
-              <T className="block text-xs font-bold text-neutral-800 mb-1 flex items-center justify-between">
-                <T>Full Name *</T>
-                {isSellerVerifiedState && (
-                  <T className="text-[10px] text-neutral-900 font-bold flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-neutral-900" />
-                    <T>Verified</T>
-                  </T>
-                )}
-              </T>
-              <Box className="relative">
-                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <Inp
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+            <View>
+              <Text style={styles.fieldLabel}>Full Name *</Text>
+              <View style={styles.inputRow}>
+                <User size={16} color="#a3a3a3" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.rowInput}
                   placeholder="e.g. Muhammad Aslam"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  placeholderTextColor="#a3a3a3"
+                  value={name}
+                  onChangeText={setName}
                 />
-              </Box>
-            </Box>
+              </View>
+            </View>
 
-            {/* Phone */}
-            <Box>
-              <T className="block text-xs font-bold text-neutral-800 mb-1">
-                Phone Number
-              </T>
-              <Box className="relative">
-                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <Inp
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+            <View>
+              <Text style={styles.fieldLabel}>Phone Number</Text>
+              <View style={styles.inputRow}>
+                <Phone size={16} color="#a3a3a3" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.rowInput}
                   placeholder="0300 1234567"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  placeholderTextColor="#a3a3a3"
+                  keyboardType="phone-pad"
+                  value={phone}
+                  onChangeText={setPhone}
                 />
-              </Box>
-            </Box>
+              </View>
+            </View>
 
-            {/* Email (Readonly) */}
-            {email && (
-              <Box>
-                <T className="block text-xs font-bold text-neutral-800 mb-1">
-                  Registered Email
-                </T>
-                <Box className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-                  <Inp
-                    type="email"
-                    disabled
-                    value={email}
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-neutral-200 bg-neutral-100 text-xs text-neutral-500"
-                  />
-                </Box>
-              </Box>
-            )}
-          </Box>
+            {email ? (
+              <View>
+                <Text style={styles.fieldLabel}>Registered Email</Text>
+                <View style={[styles.inputRow, styles.inputDisabled]}>
+                  <Mail size={16} color="#a3a3a3" style={{ marginRight: 8 }} />
+                  <Text style={styles.disabledText} numberOfLines={1}>
+                    {email}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
 
-          {/* Location & Land */}
-          <Box className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <T className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-              Farm & Land Details
-            </T>
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionHeading}>Farm & Land Details</Text>
 
-            {/* Province */}
-            <Box>
-              <T className="block text-xs font-bold text-neutral-800 mb-1">
-                Province
-              </T>
-              <Sel
-                value={province}
-                onChange={(e) => setProvince(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+            <View>
+              <Text style={styles.fieldLabel}>Province</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.provinceRow}
               >
-                <Opt value="">Select Province</Opt>
-                {PROVINCES.map((p) => (
-                  <Opt key={p} value={p}>
-                    {p}
-                  </Opt>
-                ))}
-              </Sel>
-            </Box>
+                {PROVINCES.map((p) => {
+                  const active = province === p;
+                  return (
+                    <TouchableOpacity
+                      key={p}
+                      style={[styles.provinceChip, active && styles.provinceChipActive]}
+                      onPress={() => setProvince(p)}
+                    >
+                      <Text style={[styles.provinceText, active && styles.textWhite]}>
+                        {p}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
 
-            {/* District & Tehsil */}
-            <Box className="grid grid-cols-2 gap-2.5">
-              <Box>
-                <T className="block text-xs font-bold text-neutral-800 mb-1">
-                  District
-                </T>
-                <Inp
-                  type="text"
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>District</Text>
+                <TextInput
+                  style={styles.input}
                   placeholder="e.g. Faisalabad"
-                  className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  placeholderTextColor="#a3a3a3"
+                  value={district}
+                  onChangeText={setDistrict}
                 />
-              </Box>
-
-              <Box>
-                <T className="block text-xs font-bold text-neutral-800 mb-1">
-                  Tehsil
-                </T>
-                <Inp
-                  type="text"
-                  value={tehsil}
-                  onChange={(e) => setTehsil(e.target.value)}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Tehsil</Text>
+                <TextInput
+                  style={styles.input}
                   placeholder="e.g. Jaranwala"
-                  className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  placeholderTextColor="#a3a3a3"
+                  value={tehsil}
+                  onChangeText={setTehsil}
                 />
-              </Box>
-            </Box>
+              </View>
+            </View>
 
-            {/* Land Size */}
-            <Box>
-              <T className="block text-xs font-bold text-neutral-800 mb-1">
-                Farm Size (Acres)
-              </T>
-              <Inp
-                type="number"
-                step="0.5"
-                value={landSize}
-                onChange={(e) => setLandSize(e.target.value)}
+            <View>
+              <Text style={styles.fieldLabel}>Farm Size (Acres)</Text>
+              <TextInput
+                style={styles.input}
                 placeholder="e.g. 12"
-                className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-xs text-neutral-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                placeholderTextColor="#a3a3a3"
+                keyboardType="numeric"
+                value={landSize}
+                onChangeText={setLandSize}
               />
-            </Box>
-          </Box>
+            </View>
+          </View>
 
-          {/* Primary Crops */}
-          <Box className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <T className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-              Primary Crops Cultivated
-            </T>
-            <Box className="grid grid-cols-2 gap-2">
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionHeading}>Primary Crops Cultivated</Text>
+            <View style={styles.twoColGrid}>
               {CROPS.map((c) => {
                 const selected = selectedCrops.includes(c.en);
                 return (
-                  <Btn
+                  <TouchableOpacity
                     key={c.en}
-                    type="button"
-                    onClick={() => toggleCrop(c.en)}
-                    className={`p-2.5 rounded-xl text-xs font-bold border transition text-left flex items-center justify-between cursor-pointer ${
-                      selected
-                        ? 'border-neutral-900 bg-neutral-900 text-white'
-                        : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                    }`}
+                    style={[styles.cropToggle, selected && styles.cropToggleActive]}
+                    onPress={() => toggleCrop(c.en)}
                   >
-                    <T>{c.name || c.en}</T>
-                    {selected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
-                  </Btn>
+                    <Text
+                      style={[styles.cropToggleText, selected && styles.textWhite]}
+                      numberOfLines={1}
+                    >
+                      {c.name || c.en}
+                    </Text>
+                    {selected && <CheckCircle2 size={14} color="#ffffff" />}
+                  </TouchableOpacity>
                 );
               })}
-            </Box>
-          </Box>
+            </View>
+          </View>
 
-          {/* Submit Button */}
-          <Btn
-            type="submit"
+          <TouchableOpacity
+            style={styles.saveBtn}
+            onPress={handleSaveProfile}
             disabled={savingProfile}
-            className="w-full h-12 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-xs"
           >
             {savingProfile ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <T>Saving Profile...</T>
-              </>
+              <View style={styles.btnInner}>
+                <ActivityIndicator size="small" color="#ffffff" />
+                <Text style={styles.saveBtnText}>Saving Profile...</Text>
+              </View>
             ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <T>Save Farmer Profile</T>
-              </>
+              <View style={styles.btnInner}>
+                <Save size={16} color="#ffffff" />
+                <Text style={styles.saveBtnText}>Save Farmer Profile</Text>
+              </View>
             )}
-          </Btn>
-        </Box>
+          </TouchableOpacity>
+        </View>
       )}
 
-      {/* ── Tab 2: Recent Disease Scans ─────────────────────────────────── */}
+      {/* Tab 2: Recent Disease Scans */}
       {activeTab === 'scans' && (
-        <Box className="space-y-4">
-          <Box className="flex items-center justify-between">
-            <T className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-              Diagnostic Scan History
-            </T>
+        <View style={{ gap: 14 }}>
+          <View style={styles.scansHeader}>
+            <Text style={styles.sectionHeading}>Diagnostic Scan History</Text>
             {recentScans.length > 0 && (
-              <Btn
-                type="button"
-                onClick={handleClearAllScans}
+              <TouchableOpacity
+                style={styles.clearAllBtn}
+                onPress={() => setClearModalOpen(true)}
                 disabled={clearingScans}
-                className="text-xs font-bold text-neutral-600 hover:text-neutral-900 flex items-center gap-1 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <T>Clear All</T>
-              </Btn>
+                <Trash2 size={14} color="#525252" />
+                <Text style={styles.clearAllText}>Clear All</Text>
+              </TouchableOpacity>
             )}
-          </Box>
+          </View>
 
           {loadingScans ? (
-            <Box className="py-12 flex flex-col items-center justify-center text-neutral-400 gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-neutral-600" />
-              <T className="text-xs font-semibold">Loading scan history...</T>
-            </Box>
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="small" color="#525252" />
+              <Text style={styles.loadingText}>Loading scan history...</Text>
+            </View>
           ) : recentScans.length === 0 ? (
-            <Box className="p-8 rounded-2xl border border-neutral-200 bg-white text-center flex flex-col items-center justify-center">
-              <Box className="w-12 h-12 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-600 mb-3">
-                <Camera className="w-6 h-6" />
-              </Box>
-              <T className="text-sm font-extrabold text-neutral-900 mb-1">
-                No Disease Scans Yet
-              </T>
-              <T className="text-xs text-neutral-500 mb-4 max-w-xs leading-relaxed">
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIconBox}>
+                <Camera size={24} color="#525252" />
+              </View>
+              <Text style={styles.emptyTitle}>No Disease Scans Yet</Text>
+              <Text style={styles.emptySub}>
                 Take a photo of an infected leaf or crop to identify diseases and receive instant treatment advice.
-              </T>
-              <Btn
-                type="button"
-                onClick={() => onNavigate('Scan')}
-                className="px-4 py-2 rounded-xl bg-neutral-900 text-white font-bold text-xs flex items-center gap-2 hover:bg-neutral-800 transition active:scale-95 cursor-pointer shadow-xs"
+              </Text>
+              <TouchableOpacity
+                style={styles.startScanBtn}
+                onPress={() => onNavigate('Scan')}
               >
-                <Camera className="w-4 h-4" />
-                <T>Start Crop Scan</T>
-              </Btn>
-            </Box>
+                <Camera size={16} color="#ffffff" />
+                <Text style={styles.startScanText}>Start Crop Scan</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
-            <Box className="space-y-2">
+            <View style={{ gap: 8 }}>
               {recentScans.map((scan) => {
                 const isHealthy = scan.result?.is_healthy;
                 const primaryDisease = scan.result?.diseases?.[0];
-                const rawConf = primaryDisease?.confidence ?? scan.result?.overall_confidence;
-                const confidence = rawConf != null
-                  ? (rawConf > 1 ? Math.round(rawConf) : Math.round(rawConf * 100))
-                  : null;
+                const rawConf =
+                  primaryDisease?.confidence ?? scan.result?.overall_confidence;
+                const confidence =
+                  rawConf != null
+                    ? rawConf > 1
+                      ? Math.round(rawConf)
+                      : Math.round(rawConf * 100)
+                    : null;
 
                 return (
-                  <Box
+                  <TouchableOpacity
                     key={scan.id}
-                    onClick={() => openScanResult(scan)}
-                    className="p-3.5 rounded-2xl border border-neutral-200 bg-white hover:border-neutral-400 transition cursor-pointer flex items-center justify-between gap-3"
+                    style={styles.scanRowCard}
+                    onPress={() => openScanResult(scan)}
+                    activeOpacity={0.85}
                   >
-                    <Box className="flex items-center gap-3 min-w-0">
-                      <Box className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800 shrink-0">
-                        <Leaf className="w-5 h-5" />
-                      </Box>
-
-                      <Box className="min-w-0">
-                        <Box className="flex items-center gap-2">
-                          <T className="text-xs font-extrabold text-neutral-900 truncate">
+                    <View style={styles.scanRowLeft}>
+                      <View style={styles.scanLeafBox}>
+                        <Leaf size={20} color="#262626" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.scanTitleRow}>
+                          <Text style={styles.scanCrop} numberOfLines={1}>
                             {scan.cropName || 'Crop'}
-                          </T>
-                          <T className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
-                            {isHealthy ? 'Healthy' : 'Disease Detected'}
-                          </T>
-                        </Box>
-
-                        <T className="text-[11px] text-neutral-600 truncate mt-0.5">
+                          </Text>
+                          <View style={styles.statusPill}>
+                            <Text style={styles.statusPillText}>
+                              {isHealthy ? 'Healthy' : 'Disease Detected'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.scanDisease} numberOfLines={1}>
                           {isHealthy
                             ? 'No disease detected'
                             : primaryDisease?.disease_name_en || 'Diagnosed'}
-                        </T>
+                        </Text>
+                        <View style={styles.scanMetaRow}>
+                          <Calendar size={12} color="#a3a3a3" />
+                          <Text style={styles.scanMetaText}>{formatDate(scan.date)}</Text>
+                          {confidence !== null && (
+                            <>
+                              <Text style={styles.scanMetaText}>•</Text>
+                              <Text style={styles.scanMetaText}>
+                                {confidence}% Confidence
+                              </Text>
+                            </>
+                          )}
+                        </View>
+                      </View>
+                    </View>
 
-                        <Box className="flex items-center gap-3 text-[10px] text-neutral-400 mt-1">
-                          <T className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {formatDate(scan.date)}
-                          </T>
-                          <T>•</T>
-                          <T>{confidence}% Confidence</T>
-                        </Box>
-                      </Box>
-                    </Box>
-
-                    <Box className="flex items-center gap-1.5 shrink-0">
-                      <Btn
-                        type="button"
-                        onClick={(e) => handleDeleteScan(scan.id, e)}
-                        className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-neutral-100 text-neutral-500 hover:text-neutral-900 flex items-center justify-center transition cursor-pointer"
+                    <View style={styles.scanRightActions}>
+                      <TouchableOpacity
+                        style={styles.scanDeleteBtn}
+                        onPress={() => handleDeleteScan(scan.id)}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Btn>
-                      <ChevronRight className="w-4 h-4 text-neutral-400" />
-                    </Box>
-                  </Box>
+                        <Trash2 size={14} color="#737373" />
+                      </TouchableOpacity>
+                      <ChevronRight size={16} color="#a3a3a3" />
+                    </View>
+                  </TouchableOpacity>
                 );
               })}
-            </Box>
+            </View>
           )}
-        </Box>
+        </View>
       )}
 
-      {/* ── Tab 3: Preferences ───────────────────────────────────────────── */}
+      {/* Tab 3: Preferences */}
       {activeTab === 'preferences' && (
-        <Box className="space-y-4">
-          {/* Language Selection Card */}
-          <Box className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-3">
-            <Box>
-              <T className="text-xs font-bold text-neutral-900">
-                Application Language / زبان کا انتخاب
-              </T>
-              <T className="text-[10px] text-neutral-400">
-                Select your preferred language (Top global languages & Urdu)
-              </T>
-            </Box>
+        <View style={styles.sectionCard}>
+          <View>
+            <Text style={styles.prefTitle}>
+              Application Language / زبان کا انتخاب
+            </Text>
+            <Text style={styles.prefSub}>
+              Select your preferred language (Top global languages & Urdu)
+            </Text>
+          </View>
 
-            <Box className="grid grid-cols-2 gap-2 pt-1">
-              {SUPPORTED_LANGUAGES.map((langItem) => {
-                const isSelected = lang === langItem.code;
-                return (
-                  <Btn
-                    key={langItem.code}
-                    type="button"
-                    onClick={() => {
-                      setLang(langItem.code);
-                      if (onLanguageChange) {
-                        onLanguageChange(langItem.code);
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left flex flex-col justify-between transition cursor-pointer ${
-                      isSelected
-                        ? 'border-neutral-900 bg-neutral-900 text-white shadow-xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-900'
-                    }`}
-                  >
-                    <Box className="flex items-center justify-between w-full mb-0.5">
-                      <T className="text-xs font-bold">{langItem.name}</T>
-                      {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
-                    </Box>
-                    <T className={`text-xs font-black ${isSelected ? 'text-white' : 'text-neutral-900'}`}>
-                      {langItem.native}
-                    </T>
-                  </Btn>
-                );
-              })}
-            </Box>
-          </Box>
-        </Box>
+          <View style={styles.twoColGrid}>
+            {SUPPORTED_LANGUAGES.map((langItem) => {
+              const isSelected = lang === langItem.code;
+              return (
+                <TouchableOpacity
+                  key={langItem.code}
+                  style={[styles.langCard, isSelected && styles.langCardActive]}
+                  onPress={() => {
+                    setLang(langItem.code);
+                    if (onLanguageChange) {
+                      onLanguageChange(langItem.code);
+                    }
+                  }}
+                >
+                  <View style={styles.langTop}>
+                    <Text style={[styles.langName, isSelected && styles.textWhite]}>
+                      {langItem.name}
+                    </Text>
+                    {isSelected && <CheckCircle2 size={14} color="#ffffff" />}
+                  </View>
+                  <Text style={[styles.langNative, isSelected && styles.textWhite]}>
+                    {langItem.native}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
       )}
 
-      {/* ── Tab 4: Account & Security ─────────────────────────────────────── */}
+      {/* Tab 4: Security */}
       {activeTab === 'security' && (
-        <Box className="space-y-4">
-          {/* Quick Actions */}
-          <Box className="space-y-2">
-            {/* Seller Verification Action */}
-            <Btn
-              type="button"
-              onClick={() => onNavigate('SellerVerification')}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <Box className="flex items-center gap-3">
-                <Box className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <ShieldCheck className="w-4 h-4" />
-                </Box>
-                <Box>
-                  <Box className="flex items-center gap-1.5">
-                    <T className="text-xs font-bold text-neutral-900">
-                      Seller CNIC Verification
-                    </T>
-                    <T className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
-                      {isSellerVerifiedState ? 'Verified' : 'Unverified'}
-                    </T>
-                  </Box>
-                  <T className="text-[10px] text-neutral-400">
-                    {isSellerVerifiedState
-                      ? 'CNIC and identity card authenticated'
-                      : 'Verify CNIC to unlock marketplace selling'}
-                  </T>
-                </Box>
-              </Box>
-              <ChevronRight className="w-4 h-4 text-neutral-400 rtl:rotate-180" />
-            </Btn>
+        <View style={{ gap: 14 }}>
+          <TouchableOpacity
+            style={styles.wizardRowCard}
+            onPress={() => onNavigate('FarmerProfile', { onboarding: false })}
+          >
+            <View style={styles.wizardLeft}>
+              <View style={styles.wizardIconBox}>
+                <User size={16} color="#262626" />
+              </View>
+              <View>
+                <Text style={styles.wizardTitle}>Open Onboarding Wizard</Text>
+                <Text style={styles.wizardSub}>
+                  Revisit step-by-step land & crop setup
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={16} color="#a3a3a3" />
+          </TouchableOpacity>
 
-            <Btn
-              type="button"
-              onClick={() => onNavigate('FarmerProfile', { onboarding: false })}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <Box className="flex items-center gap-3">
-                <Box className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <User className="w-4 h-4" />
-                </Box>
-                <Box>
-                  <T className="text-xs font-bold text-neutral-900">
-                    Open Onboarding Wizard
-                  </T>
-                  <T className="text-[10px] text-neutral-400">
-                    Revisit step-by-step land & crop setup
-                  </T>
-                </Box>
-              </Box>
-              <ChevronRight className="w-4 h-4 text-neutral-400 rtl:rotate-180" />
-            </Btn>
-
-            <Btn
-              type="button"
-              onClick={() => onNavigate('Marketplace')}
-              className="w-full p-3.5 rounded-2xl border border-neutral-200 bg-white hover:bg-neutral-50 transition text-left flex items-center justify-between cursor-pointer"
-            >
-              <Box className="flex items-center gap-3">
-                <Box className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-800">
-                  <Sprout className="w-4 h-4" />
-                </Box>
-                <Box>
-                  <T className="text-xs font-bold text-neutral-900">
-                    Kisan Marketplace
-                  </T>
-                  <T className="text-[10px] text-neutral-400">
-                    Manage your produce and crop listings
-                  </T>
-                </Box>
-              </Box>
-              <ChevronRight className="w-4 h-4 text-neutral-400" />
-            </Btn>
-          </Box>
-
-          {/* Sign Out Button */}
           {onSignOut && (
-            <Box className="pt-2">
-              <Btn
-                type="button"
-                onClick={onSignOut}
-                className="w-full h-11 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <T>Sign Out</T>
-              </Btn>
-            </Box>
+            <TouchableOpacity style={styles.signOutBtn} onPress={onSignOut}>
+              <LogOut size={16} color="#171717" />
+              <Text style={styles.signOutText}>Sign Out</Text>
+            </TouchableOpacity>
           )}
-        </Box>
+        </View>
       )}
-    </Box>
+
+      {/* Clear All Scans Confirm Modal */}
+      <Modal
+        visible={clearModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setClearModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconBox}>
+              <AlertTriangle size={20} color="#171717" />
+            </View>
+            <Text style={styles.modalTitle}>Delete all diagnostic scan history?</Text>
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleClearAllScans}
+              >
+                <Text style={styles.modalConfirmText}>Delete All</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setClearModalOpen(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e5e5',
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: '#171717' },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: '#f5f5f5',
+    borderRadius: 16,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  tabBtnActive: { backgroundColor: '#171717' },
+  tabText: { fontSize: 11, fontWeight: '700', color: '#525252' },
+  tabTextActive: { color: '#ffffff' },
+  successBanner: {
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#d4d4d4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  successText: { fontSize: 12, fontWeight: '600', color: '#171717' },
+  sectionCard: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    gap: 12,
+  },
+  sectionHeading: {
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: '#737373',
+  },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#262626', marginBottom: 4 },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d4d4d4',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+  },
+  inputDisabled: { backgroundColor: '#f5f5f5', borderColor: '#e5e5e5' },
+  disabledText: { fontSize: 12, color: '#737373', flex: 1 },
+  rowInput: { flex: 1, fontSize: 12, color: '#171717' },
+  input: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d4d4d4',
+    backgroundColor: '#ffffff',
+    fontSize: 12,
+    color: '#171717',
+  },
+  provinceRow: { gap: 8 },
+  provinceChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#f5f5f5',
+  },
+  provinceChipActive: { backgroundColor: '#171717', borderColor: '#171717' },
+  provinceText: { fontSize: 12, fontWeight: '700', color: '#404040' },
+  twoCol: { flexDirection: 'row', gap: 10 },
+  twoColGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cropToggle: {
+    width: '48%',
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cropToggleActive: { backgroundColor: '#171717', borderColor: '#171717' },
+  cropToggleText: { fontSize: 12, fontWeight: '700', color: '#404040' },
+  textWhite: { color: '#ffffff' },
+  saveBtn: {
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#171717',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  saveBtnText: { fontSize: 12, fontWeight: '800', color: '#ffffff' },
+  scansHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  clearAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  clearAllText: { fontSize: 12, fontWeight: '700', color: '#525252' },
+  loadingWrap: { paddingVertical: 48, alignItems: 'center', gap: 8 },
+  loadingText: { fontSize: 12, fontWeight: '600', color: '#a3a3a3' },
+  emptyCard: {
+    padding: 28,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+  },
+  emptyIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#f5f5f5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '800', color: '#171717', marginBottom: 4 },
+  emptySub: {
+    fontSize: 12,
+    color: '#737373',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  startScanBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#171717',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  startScanText: { fontSize: 12, fontWeight: '700', color: '#ffffff' },
+  scanRowCard: {
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  scanRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  scanLeafBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scanCrop: { fontSize: 12, fontWeight: '800', color: '#171717' },
+  statusPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+  },
+  statusPillText: { fontSize: 9, fontWeight: '700', color: '#262626' },
+  scanDisease: { fontSize: 11, color: '#525252', marginTop: 2 },
+  scanMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  scanMetaText: { fontSize: 10, color: '#a3a3a3' },
+  scanRightActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scanDeleteBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefTitle: { fontSize: 12, fontWeight: '700', color: '#171717' },
+  prefSub: { fontSize: 10, color: '#a3a3a3', marginTop: 2 },
+  langCard: {
+    width: '48%',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+  },
+  langCardActive: { borderColor: '#171717', backgroundColor: '#171717' },
+  langTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  langName: { fontSize: 12, fontWeight: '700', color: '#171717' },
+  langNative: { fontSize: 12, fontWeight: '900', color: '#171717' },
+  wizardRowCard: {
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  wizardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  wizardIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wizardTitle: { fontSize: 12, fontWeight: '700', color: '#171717' },
+  wizardSub: { fontSize: 10, color: '#a3a3a3', marginTop: 2 },
+  signOutBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d4d4d4',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  signOutText: { fontSize: 12, fontWeight: '700', color: '#171717' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    padding: 20,
+    width: '100%',
+    maxWidth: 320,
+    alignItems: 'center',
+    gap: 14,
+  },
+  modalIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: { fontSize: 12, fontWeight: '700', color: '#171717', textAlign: 'center' },
+  modalBtnRow: { flexDirection: 'row', gap: 8, width: '100%' },
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#171717',
+    alignItems: 'center',
+  },
+  modalConfirmText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    alignItems: 'center',
+  },
+  modalCancelText: { color: '#404040', fontSize: 12, fontWeight: '600' },
+});

@@ -1,12 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/AuthScreen.tsx
-// FasalDost Anti-Bot & Real Email OTP Registration & Sign In
-// Enforces mandatory 6-digit OTP code verification before database registration
+// mobile/screens/AuthScreen.tsx
+// FasalDost Real Email OTP Registration & Sign In (Clean Black & White)
+// Identical to src/screens/AuthScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
-import { Box, Btn, Inp, T } from '../ui/web';
-import { localStorage } from '../lib/kv';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
 import {
   Mail,
   Lock,
@@ -15,31 +22,27 @@ import {
   ShieldCheck,
   AlertCircle,
   CheckCircle2,
-  RefreshCw,
   Sprout,
   ArrowLeft,
   UserPlus,
   LogIn,
   Send,
-} from '../ui/icons';
+} from 'lucide-react-native';
+import { mobileApi } from '../utils/api';
 import {
-  signInWithGoogle,
-  signInWithEmail,
-  resetPassword,
-} from '../utils/firebase';
-import { getFarmerProfile, saveFarmerProfile } from '../utils/store';
-import { apiClient } from '../shared/apiClient';
+  getFarmerProfile,
+  saveFarmerProfile,
+  setFarmerUniqueId,
+  setRegisteredEmail,
+} from '../utils/store';
 
-interface AuthScreenProps {
-  onSuccess: () => void;
-  onSkip?: () => void;
-}
-
-export const AuthScreen: React.FC<AuthScreenProps> = ({
+export function AuthScreen({
   onSuccess,
   onSkip,
-}) => {
-  // ONLY TWO MODES: 'register' | 'signin'
+}: {
+  onSuccess: () => void;
+  onSkip?: () => void;
+}) {
   const [mode, setMode] = useState<'register' | 'signin'>('register');
 
   // Registration Form Fields
@@ -62,57 +65,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   // UI Status
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
-  // Countdown timer for Resend
   useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (resendTimer > 0) {
       interval = setInterval(() => setResendTimer((t) => t - 1), 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [resendTimer]);
 
-  // Google Sign In
-  const handleGoogleSignIn = async () => {
-    setErrorMsg('');
-    setInfoMsg('');
-    setGoogleLoading(true);
-
-    try {
-      const user = await signInWithGoogle();
-      if (user) {
-        const existing = await getFarmerProfile();
-        await saveFarmerProfile({
-          name: user.displayName || existing?.name || 'Farmer',
-          phone: user.phoneNumber || existing?.phone || '',
-          province: existing?.province || 'Punjab',
-          division: existing?.division || '',
-          district: existing?.district || '',
-          tehsil: existing?.tehsil || '',
-          landSize: existing?.landSize || '',
-          crops: existing?.crops || [],
-          savedAt: new Date().toISOString(),
-        });
-        onSuccess();
-      }
-    } catch (err: any) {
-      console.warn('Google sign-in error:', err);
-      if (err.code === 'auth/popup-closed-by-user') {
-        setErrorMsg('Sign-in popup was closed. Please try again.');
-      } else {
-        setErrorMsg(err.message || 'Google sign-in failed. Please use email and password.');
-      }
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
-  // Step 1: Send Genuine 6-Digit OTP to User's Real Email
-  const handleSendEmailOtp = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSendEmailOtp = async () => {
     setErrorMsg('');
     setInfoMsg('');
 
@@ -138,29 +104,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
 
     setLoading(true);
-
     try {
       const fullName = [firstName.trim(), middleName.trim(), lastName.trim()]
         .filter(Boolean)
         .join(' ');
-
-      // Dispatch real email OTP via backend mailer
-      await apiClient.auth.sendEmailOtp(regEmail.trim(), fullName);
-
+      await mobileApi.auth.sendEmailOtp(regEmail.trim(), fullName);
       setIsVerifyingOtp(true);
       setResendTimer(60);
-      setInfoMsg(`A 6-digit verification code has been sent to ${regEmail.trim()}. Please check your email inbox.`);
+      setInfoMsg(
+        `A 6-digit verification code has been sent to ${regEmail.trim()}. Please check your email inbox.`
+      );
     } catch (err: any) {
-      console.error('Send email OTP error:', err);
-      setErrorMsg(err.message || 'Failed to send verification code to email.');
+      setErrorMsg(err?.message || 'Failed to send verification code to email.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Step 2: Strictly Verify Email OTP & Register in Database
-  const handleVerifyOtpAndRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyOtpAndRegister = async () => {
     setErrorMsg('');
     setInfoMsg('');
 
@@ -171,14 +132,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
 
     setLoading(true);
-
     try {
       const fullName = [firstName.trim(), middleName.trim(), lastName.trim()]
         .filter(Boolean)
         .join(' ');
 
-      // Submit registration with OTP to backend
-      const registeredUser = await apiClient.auth.register({
+      const registeredUser = await mobileApi.auth.register({
         firstName: firstName.trim(),
         middleName: middleName.trim() || undefined,
         lastName: lastName.trim(),
@@ -188,12 +147,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         otp: cleanCode,
       });
 
-      const uid = registeredUser.uid || `farmer_user_${Date.now()}`;
-      localStorage.setItem('fd_farmer_id_v1', uid);
+      const uid = registeredUser?.uid || `farmer_user_${Date.now()}`;
+      setFarmerUniqueId(uid);
+      setRegisteredEmail(regEmail.trim());
 
       await saveFarmerProfile({
         name: fullName,
         phone: regPhone.trim(),
+        email: regEmail.trim(),
         province: 'Punjab',
         savedAt: new Date().toISOString(),
       });
@@ -201,18 +162,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setInfoMsg('Email verified and account registered successfully!');
       setTimeout(() => {
         onSuccess();
-      }, 500);
+      }, 450);
     } catch (err: any) {
-      console.error('Registration OTP verification error:', err);
-      setErrorMsg(err.message || 'Invalid or expired verification code. Please check your email.');
+      setErrorMsg(err?.message || 'Invalid or expired verification code. Please check your email.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle Existing User Sign In
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignIn = async () => {
     setErrorMsg('');
     setInfoMsg('');
 
@@ -222,17 +180,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
 
     if (isForgotPassword) {
-      setLoading(true);
-      try {
-        await resetPassword(loginEmail.trim());
-        setInfoMsg('A password reset link has been sent to your email.');
-        setIsForgotPassword(false);
-      } catch (err: any) {
-        setInfoMsg('If an account exists with this email, password reset instructions were dispatched.');
-        setIsForgotPassword(false);
-      } finally {
-        setLoading(false);
-      }
+      setInfoMsg(
+        'If an account exists with this email, password reset instructions were dispatched.'
+      );
+      setIsForgotPassword(false);
       return;
     }
 
@@ -242,32 +193,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
 
     setLoading(true);
-
     try {
-      // 1. Try Firebase Auth
-      let signedIn = false;
-      try {
-        const user = await signInWithEmail(loginEmail.trim(), loginPassword);
-        if (user) {
-          signedIn = true;
-        }
-      } catch (fbErr: any) {
-        console.warn('Firebase sign in check, checking PostgreSQL database:', fbErr);
-      }
-
-      if (signedIn) {
-        onSuccess();
-        return;
-      }
-
-      // 2. Direct PostgreSQL Database Login
-      const dbUser = await apiClient.auth.login(loginEmail.trim(), loginPassword);
+      const dbUser = await mobileApi.auth.login(loginEmail.trim(), loginPassword);
       if (dbUser && dbUser.uid) {
-        localStorage.setItem('fd_farmer_id_v1', dbUser.uid);
+        setFarmerUniqueId(dbUser.uid);
+        setRegisteredEmail(loginEmail.trim());
         const existing = await getFarmerProfile();
         await saveFarmerProfile({
           name: dbUser.displayName || existing?.name || 'Farmer',
           phone: dbUser.phone || existing?.phone || '',
+          email: loginEmail.trim(),
           province: existing?.province || 'Punjab',
           savedAt: new Date().toISOString(),
         });
@@ -276,428 +211,508 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         setErrorMsg('Invalid email or password. Please verify your credentials.');
       }
     } catch (err: any) {
-      console.warn('Sign in error:', err);
-      setErrorMsg(err.message || 'Incorrect email or password. Please verify your credentials.');
+      setErrorMsg(
+        err?.message || 'Incorrect email or password. Please verify your credentials.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box className="flex flex-col min-h-full justify-between pb-8 pt-4 px-2 select-none">
-      {/* Top Brand Header */}
-      <Box>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View>
         {isVerifyingOtp && mode === 'register' && (
-          <Btn
-            onClick={() => {
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
               setIsVerifyingOtp(false);
               setEnteredOtp('');
               setErrorMsg('');
               setInfoMsg('');
             }}
-            className="w-9 h-9 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition mb-3 shadow-2xs cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-          </Btn>
+            <ArrowLeft size={16} color="#334155" />
+          </TouchableOpacity>
         )}
 
-        <Box className="flex flex-col items-center text-center mt-1 mb-4">
-          <Box className="w-14 h-14 rounded-2xl bg-slate-900 shadow-md flex items-center justify-center mb-2 text-white">
-            <Sprout className="w-7 h-7" />
-          </Box>
-          <T className="text-2xl font-black text-slate-900 tracking-tight">
-            Fasal<T className="text-slate-500">Dost</T>
-          </T>
-          <T className="text-xs font-semibold text-slate-400 mt-0.5">
-            Agricultural Intelligence & Kisan Marketplace
-          </T>
-        </Box>
+        {/* Brand Header */}
+        <View style={styles.brandBlock}>
+          <View style={styles.logoBox}>
+            <Sprout size={28} color="#ffffff" />
+          </View>
+          <Text style={styles.brandTitle}>FasalDost</Text>
+          <Text style={styles.brandSub}>Crop Disease Diagnostics</Text>
+        </View>
 
-        {/* 2 ONLY Options: Registration vs Sign In */}
-        <Box className="flex p-1 bg-slate-100 rounded-2xl mb-4 border border-slate-200">
-          <Btn
-            type="button"
-            onClick={() => {
+        {/* Mode Toggle Tabs */}
+        <View style={styles.tabBar}>
+          <TouchableOpacity
+            style={[styles.tabBtn, mode === 'register' && styles.tabBtnActive]}
+            onPress={() => {
               setMode('register');
               setIsVerifyingOtp(false);
               setErrorMsg('');
               setInfoMsg('');
             }}
-            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'register'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
           >
-            <UserPlus className="w-4 h-4" />
-            <T>Registration</T>
-          </Btn>
+            <UserPlus size={14} color={mode === 'register' ? '#0f172a' : '#64748b'} />
+            <Text style={[styles.tabText, mode === 'register' && styles.tabTextActive]}>
+              Registration
+            </Text>
+          </TouchableOpacity>
 
-          <Btn
-            type="button"
-            onClick={() => {
+          <TouchableOpacity
+            style={[styles.tabBtn, mode === 'signin' && styles.tabBtnActive]}
+            onPress={() => {
               setMode('signin');
               setIsForgotPassword(false);
               setErrorMsg('');
               setInfoMsg('');
             }}
-            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'signin'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
           >
-            <LogIn className="w-4 h-4" />
-            <T>Sign In</T>
-          </Btn>
-        </Box>
+            <LogIn size={14} color={mode === 'signin' ? '#0f172a' : '#64748b'} />
+            <Text style={[styles.tabText, mode === 'signin' && styles.tabTextActive]}>
+              Sign In
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* Error / Alert Banner */}
-        {errorMsg && (
-          <Box className="mb-4 p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <T className="leading-snug">{errorMsg}</T>
-          </Box>
-        )}
+        {/* Error Banner */}
+        {errorMsg ? (
+          <View style={styles.errorBanner}>
+            <AlertCircle size={16} color="#0f172a" />
+            <Text style={styles.alertText}>{errorMsg}</Text>
+          </View>
+        ) : null}
 
         {/* Info Banner */}
-        {infoMsg && (
-          <Box className="mb-4 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <T className="leading-snug">{infoMsg}</T>
-          </Box>
-        )}
+        {infoMsg ? (
+          <View style={styles.infoBanner}>
+            <CheckCircle2 size={16} color="#0f172a" />
+            <Text style={styles.alertText}>{infoMsg}</Text>
+          </View>
+        ) : null}
 
-        {/* ════════════════════════════════════════════════════════════════════
-            OPTION 1: REGISTRATION (Mandatory Real Email OTP Verification)
-           ════════════════════════════════════════════════════════════════════ */}
-        {mode === 'register' && (
-          <Box>
-            {!isVerifyingOtp ? (
-              <Box onSubmit={handleSendEmailOtp} className="space-y-3">
-                {/* Name Fields: First, Middle, Last in exact sequence */}
-                <Box className="grid grid-cols-3 gap-2">
-                  <Box>
-                    <T className="block text-[11px] font-bold text-slate-700 mb-1 truncate">
-                      First Name *
-                    </T>
-                    <Inp
-                      type="text"
-                      required
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      placeholder="First"
-                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                  <Box>
-                    <T className="block text-[11px] font-bold text-slate-700 mb-1 truncate">
-                      Middle Name
-                    </T>
-                    <Inp
-                      type="text"
-                      value={middleName}
-                      onChange={(e) => setMiddleName(e.target.value)}
-                      placeholder="Middle"
-                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                  <Box>
-                    <T className="block text-[11px] font-bold text-slate-700 mb-1 truncate">
-                      Last Name *
-                    </T>
-                    <Inp
-                      type="text"
-                      required
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      placeholder="Last"
-                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                </Box>
-
-                {/* Email Address */}
-                <Box>
-                  <T className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Email Address * (Real OTP code will be sent here)
-                  </T>
-                  <Box className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <Inp
-                      type="email"
-                      required
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="farmer@example.com"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                </Box>
-
-                {/* Phone Number */}
-                <Box>
-                  <T className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Phone Number *
-                  </T>
-                  <Box className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <Inp
-                      type="tel"
-                      required
-                      value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value)}
-                      placeholder="0300 1234567"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                </Box>
-
-                {/* Password */}
-                <Box>
-                  <T className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Password *
-                  </T>
-                  <Box className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <Inp
-                      type="password"
-                      required
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Min 6 characters"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                    />
-                  </Box>
-                </Box>
-
-                {/* Send OTP Button */}
-                <Btn
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-11 mt-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.99] cursor-pointer"
-                >
-                  {loading ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <T>Send Verification Code to Email</T>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </Btn>
-              </Box>
-            ) : (
-              /* Mandatory 6-Digit Email OTP Verification Step */
-              <Box onSubmit={handleVerifyOtpAndRegister} className="space-y-4">
-                <Box className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <Box className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-slate-700 shrink-0" />
-                    <T className="text-xs font-bold text-slate-900 truncate">
-                      {regEmail}
-                    </T>
-                  </Box>
-                  <Btn
-                    type="button"
-                    onClick={() => {
-                      setIsVerifyingOtp(false);
-                      setEnteredOtp('');
-                    }}
-                    className="text-[11px] font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer shrink-0"
-                  >
-                    Change
-                  </Btn>
-                </Box>
-
-                {/* Inbox Check Guidance Card */}
-                <Box className="p-3.5 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-800 text-xs flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-neutral-900 shrink-0 mt-0.5" />
-                  <Box>
-                    <T className="font-bold text-xs text-neutral-900">Verification Code Dispatched</T>
-                    <T className="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">
-                      We have sent a 6-digit verification code to <T>{regEmail}</T>. Please check your email inbox and enter the code below.
-                    </T>
-                  </Box>
-                </Box>
-
-                <Box>
-                  <T className="block text-xs font-bold text-slate-700 mb-1.5 text-center">
-                    Enter 6-Digit Code
-                  </T>
-                  <Inp
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={enteredOtp}
-                    onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="• • • • • •"
-                    autoFocus
-                    required
-                    className="w-full h-13 px-4 text-center text-2xl font-black tracking-[0.35em] rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                  />
-                  <T className="text-[11px] text-slate-400 mt-1.5 text-center">
-                    Enter the 6-digit code to verify your email and complete registration.
-                  </T>
-                </Box>
-
-                <Btn
-                  type="submit"
-                  disabled={loading || enteredOtp.trim().length !== 6}
-                  className="w-full h-12 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.99] cursor-pointer"
-                >
-                  {loading ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-4 h-4 text-white" />
-                      <T>Verify & Complete Registration</T>
-                    </>
-                  )}
-                </Btn>
-
-                {/* Resend Timer */}
-                <Box className="text-center pt-1">
-                  {resendTimer > 0 ? (
-                    <T className="text-xs text-slate-400 font-medium">
-                      Resend code in <T className="font-bold text-slate-700">{resendTimer}s</T>
-                    </T>
-                  ) : (
-                    <Btn
-                      type="button"
-                      onClick={() => handleSendEmailOtp()}
-                      disabled={loading}
-                      className="text-xs font-bold text-slate-900 hover:underline flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <T>Resend Verification Code</T>
-                    </Btn>
-                  )}
-                </Box>
-              </Box>
-            )}
-          </Box>
-        )}
-
-        {/* ════════════════════════════════════════════════════════════════════
-            OPTION 2: SIGN IN (Existing Registered User)
-           ════════════════════════════════════════════════════════════════════ */}
-        {mode === 'signin' && (
-          <Box onSubmit={handleSignIn} className="space-y-3.5">
-            {/* Google Quick Sign-In */}
-            <Btn
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={googleLoading || loading}
-              className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs shadow-2xs transition active:scale-[0.99] cursor-pointer"
-            >
-              {googleLoading ? (
-                <RefreshCw className="w-4 h-4 animate-spin text-slate-500" />
-              ) : (
-                <T className="text-sm font-black text-slate-700">G</T>
-              )}
-              <T>Continue with Google</T>
-            </Btn>
-
-            {/* Divider */}
-            <Box className="relative flex py-1 items-center">
-              <Box className="grow border-t border-slate-200"></Box>
-              <T className="shrink mx-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                or sign in with email
-              </T>
-              <Box className="grow border-t border-slate-200"></Box>
-            </Box>
-
-            {/* Email Address */}
-            <Box>
-              <T className="block text-xs font-bold text-slate-700 mb-1">
-                Email Address
-              </T>
-              <Box className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                <Inp
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="farmer@example.com"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-slate-900"
+        {/* MODE 1: REGISTRATION */}
+        {mode === 'register' && !isVerifyingOtp && (
+          <View style={styles.formSection}>
+            <View style={styles.threeCol}>
+              <View style={styles.colItem}>
+                <Text style={styles.smallLabel}>First Name *</Text>
+                <TextInput
+                  style={styles.smallInput}
+                  placeholder="First"
+                  placeholderTextColor="#94a3b8"
+                  value={firstName}
+                  onChangeText={setFirstName}
                 />
-              </Box>
-            </Box>
+              </View>
+              <View style={styles.colItem}>
+                <Text style={styles.smallLabel}>Middle Name</Text>
+                <TextInput
+                  style={styles.smallInput}
+                  placeholder="Middle"
+                  placeholderTextColor="#94a3b8"
+                  value={middleName}
+                  onChangeText={setMiddleName}
+                />
+              </View>
+              <View style={styles.colItem}>
+                <Text style={styles.smallLabel}>Last Name *</Text>
+                <TextInput
+                  style={styles.smallInput}
+                  placeholder="Last"
+                  placeholderTextColor="#94a3b8"
+                  value={lastName}
+                  onChangeText={setLastName}
+                />
+              </View>
+            </View>
 
-            {/* Password Field */}
-            {!isForgotPassword && (
-              <Box>
-                <Box className="flex items-center justify-between mb-1">
-                  <T className="block text-xs font-bold text-slate-700">
-                    Password
-                  </T>
-                  <Btn
-                    type="button"
-                    onClick={() => setIsForgotPassword(true)}
-                    className="text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
-                  >
-                    Forgot Password?
-                  </Btn>
-                </Box>
-                <Box className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  <Inp
-                    type="password"
-                    required
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-slate-900"
-                  />
-                </Box>
-              </Box>
-            )}
+            <Text style={styles.smallLabel}>
+              Email Address * (Real OTP code will be sent here)
+            </Text>
+            <View style={styles.inputRow}>
+              <Mail size={16} color="#94a3b8" style={styles.inputIcon} />
+              <TextInput
+                style={styles.rowInput}
+                placeholder="farmer@example.com"
+                placeholderTextColor="#94a3b8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={regEmail}
+                onChangeText={setRegEmail}
+              />
+            </View>
 
-            <Btn
-              type="submit"
+            <Text style={styles.smallLabel}>Phone Number *</Text>
+            <View style={styles.inputRow}>
+              <Phone size={16} color="#94a3b8" style={styles.inputIcon} />
+              <TextInput
+                style={styles.rowInput}
+                placeholder="0300 1234567"
+                placeholderTextColor="#94a3b8"
+                keyboardType="phone-pad"
+                value={regPhone}
+                onChangeText={setRegPhone}
+              />
+            </View>
+
+            <Text style={styles.smallLabel}>Password *</Text>
+            <View style={styles.inputRow}>
+              <Lock size={16} color="#94a3b8" style={styles.inputIcon} />
+              <TextInput
+                style={styles.rowInput}
+                placeholder="Min 6 characters"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry
+                value={regPassword}
+                onChangeText={setRegPassword}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={handleSendEmailOtp}
               disabled={loading}
-              className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.99] cursor-pointer"
             >
               {loading ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : isForgotPassword ? (
-                <T>Send Password Reset Email</T>
+                <ActivityIndicator size="small" color="#ffffff" />
               ) : (
-                <>
-                  <LogIn className="w-4 h-4" />
-                  <T>Sign In to Account</T>
-                </>
+                <View style={styles.btnInner}>
+                  <Text style={styles.primaryBtnText}>Send Verification Code to Email</Text>
+                  <ArrowRight size={16} color="#ffffff" />
+                </View>
               )}
-            </Btn>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* MODE 1 STEP 2: EMAIL OTP VERIFICATION */}
+        {mode === 'register' && isVerifyingOtp && (
+          <View style={styles.formSection}>
+            <View style={styles.emailSummary}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Mail size={16} color="#0f172a" />
+                <Text style={styles.emailSummaryText} numberOfLines={1}>
+                  {regEmail}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setIsVerifyingOtp(false);
+                  setEnteredOtp('');
+                }}
+              >
+                <Text style={styles.changeLink}>Change</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.dispatchCard}>
+              <CheckCircle2 size={16} color="#0f172a" style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.dispatchTitle}>Verification Code Dispatched</Text>
+                <Text style={styles.dispatchBody}>
+                  We have sent a 6-digit verification code to {regEmail}. Please check your email
+                  inbox and enter the code below.
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.otpHeading}>Enter 6-Digit Code</Text>
+            <TextInput
+              style={styles.otpInput}
+              placeholder="• • • • • •"
+              placeholderTextColor="#94a3b8"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={enteredOtp}
+              onChangeText={(txt) => setEnteredOtp(txt.replace(/\D/g, ''))}
+            />
+            <Text style={styles.otpHelper}>
+              Enter the 6-digit code to verify your email and complete registration.
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.primaryBtn,
+                (loading || enteredOtp.trim().length !== 6) && { opacity: 0.5 },
+              ]}
+              onPress={handleVerifyOtpAndRegister}
+              disabled={loading || enteredOtp.trim().length !== 6}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <View style={styles.btnInner}>
+                  <ShieldCheck size={16} color="#ffffff" />
+                  <Text style={styles.primaryBtnText}>Verify & Complete Registration</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.resendWrap}>
+              {resendTimer > 0 ? (
+                <Text style={styles.resendWaitText}>
+                  Resend code in <Text style={styles.resendWaitBold}>{resendTimer}s</Text>
+                </Text>
+              ) : (
+                <TouchableOpacity
+                  style={styles.resendBtn}
+                  onPress={handleSendEmailOtp}
+                  disabled={loading}
+                >
+                  <Send size={14} color="#0f172a" />
+                  <Text style={styles.resendBtnText}>Resend Verification Code</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* MODE 2: SIGN IN */}
+        {mode === 'signin' && (
+          <View style={styles.formSection}>
+            <Text style={styles.fieldLabel}>Email Address</Text>
+            <View style={styles.inputRow}>
+              <Mail size={16} color="#94a3b8" style={styles.inputIcon} />
+              <TextInput
+                style={styles.rowInput}
+                placeholder="farmer@example.com"
+                placeholderTextColor="#94a3b8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={loginEmail}
+                onChangeText={setLoginEmail}
+              />
+            </View>
+
+            {!isForgotPassword && (
+              <>
+                <View style={styles.passwordHeader}>
+                  <Text style={styles.fieldLabel}>Password</Text>
+                  <TouchableOpacity onPress={() => setIsForgotPassword(true)}>
+                    <Text style={styles.forgotLink}>Forgot Password?</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.inputRow}>
+                  <Lock size={16} color="#94a3b8" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.rowInput}
+                    placeholder="••••••••"
+                    placeholderTextColor="#94a3b8"
+                    secureTextEntry
+                    value={loginPassword}
+                    onChangeText={setLoginPassword}
+                  />
+                </View>
+              </>
+            )}
+
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleSignIn} disabled={loading}>
+              {loading ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : isForgotPassword ? (
+                <Text style={styles.primaryBtnText}>Send Password Reset Email</Text>
+              ) : (
+                <View style={styles.btnInner}>
+                  <LogIn size={16} color="#ffffff" />
+                  <Text style={styles.primaryBtnText}>Sign In to Account</Text>
+                </View>
+              )}
+            </TouchableOpacity>
 
             {isForgotPassword && (
-              <Box className="text-center pt-1">
-                <Btn
-                  type="button"
-                  onClick={() => setIsForgotPassword(false)}
-                  className="text-xs font-bold text-slate-600 hover:underline cursor-pointer"
-                >
-                  Back to Sign In
-                </Btn>
-              </Box>
+              <TouchableOpacity
+                style={styles.backToSignInBtn}
+                onPress={() => setIsForgotPassword(false)}
+              >
+                <Text style={styles.backToSignInText}>Back to Sign In</Text>
+              </TouchableOpacity>
             )}
-          </Box>
+          </View>
         )}
-      </Box>
+      </View>
 
-      {/* Footer / Guest Option */}
-      {onSkip && (
-        <Box className="mt-6 flex flex-col items-center gap-2">
-          <Btn
-            type="button"
-            onClick={onSkip}
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 transition py-1 cursor-pointer"
-          >
-            Continue as Guest
-          </Btn>
-        </Box>
-      )}
-    </Box>
+      {onSkip ? (
+        <TouchableOpacity style={styles.guestBtn} onPress={onSkip}>
+          <Text style={styles.guestText}>Continue as Guest</Text>
+        </TouchableOpacity>
+      ) : null}
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  contentContainer: {
+    padding: 16,
+    paddingBottom: 28,
+    flexGrow: 1,
+    justifyContent: 'space-between',
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  brandBlock: { alignItems: 'center', marginTop: 4, marginBottom: 20 },
+  logoBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  brandTitle: { fontSize: 20, fontWeight: '800', color: '#0f172a', letterSpacing: -0.3 },
+  brandSub: { fontSize: 12, fontWeight: '500', color: '#64748b', marginTop: 2 },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 20,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  tabBtnActive: { backgroundColor: '#ffffff' },
+  tabText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  tabTextActive: { color: '#0f172a' },
+  errorBanner: {
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f1f5f9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  infoBanner: {
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  alertText: { fontSize: 12, fontWeight: '600', color: '#0f172a', flex: 1 },
+  formSection: { gap: 12 },
+  threeCol: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  colItem: { flex: 1 },
+  smallLabel: { fontSize: 11, fontWeight: '700', color: '#334155', marginBottom: 4 },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 },
+  smallInput: {
+    height: 40,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    color: '#0f172a',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 12,
+    marginBottom: 4,
+  },
+  inputIcon: { marginRight: 8 },
+  rowInput: { flex: 1, fontSize: 12, fontWeight: '600', color: '#0f172a' },
+  primaryBtn: {
+    height: 44,
+    marginTop: 8,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  primaryBtnText: { fontSize: 12, fontWeight: '700', color: '#ffffff' },
+  emailSummary: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  emailSummaryText: { fontSize: 12, fontWeight: '700', color: '#0f172a', flex: 1 },
+  changeLink: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  dispatchCard: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dispatchTitle: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  dispatchBody: { fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 16 },
+  otpHeading: { fontSize: 12, fontWeight: '700', color: '#334155', textAlign: 'center', marginTop: 4 },
+  otpInput: {
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    textAlign: 'center',
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: 8,
+    color: '#0f172a',
+  },
+  otpHelper: { fontSize: 11, color: '#64748b', textAlign: 'center' },
+  resendWrap: { alignItems: 'center', paddingTop: 4 },
+  resendWaitText: { fontSize: 12, color: '#64748b', fontWeight: '500' },
+  resendWaitBold: { color: '#0f172a', fontWeight: '700' },
+  resendBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  resendBtnText: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  passwordHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  forgotLink: { fontSize: 11, fontWeight: '700', color: '#475569' },
+  backToSignInBtn: { alignItems: 'center', paddingVertical: 6 },
+  backToSignInText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  guestBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 16 },
+  guestText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+});

@@ -1,10 +1,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/FarmerProfileScreen.tsx
-// 3-step farmer onboarding and profile management screen (Professional White)
+// mobile/screens/FarmerProfileScreen.tsx
+// 3-step farmer onboarding and profile management screen (Clean Black & White)
+// Identical to src/screens/FarmerProfileScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
-import { Box, Btn, Inp, T } from '../ui/web';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+} from 'react-native';
 import {
   ArrowLeft,
   Sprout,
@@ -17,25 +25,23 @@ import {
   Phone,
   Info,
   ChevronRight,
-} from '../ui/icons';
+} from 'lucide-react-native';
 import { Language, t, PROVINCES, CROPS } from '../utils/i18n';
 import { saveFarmerProfile, getFarmerProfile } from '../utils/store';
 
-interface FarmerProfileScreenProps {
-  lang: Language;
-  isOnboarding?: boolean;
-  onNavigate: (screen: string, params?: any) => void;
-  onBack: () => void;
-  onSignOut?: () => void;
-}
-
-export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
+export function FarmerProfileScreen({
   lang,
   isOnboarding = false,
   onNavigate,
   onBack,
   onSignOut,
-}) => {
+}: {
+  lang: Language;
+  isOnboarding?: boolean;
+  onNavigate: (screen: string, params?: any) => void;
+  onBack: () => void;
+  onSignOut?: () => void;
+}) {
   const [currentStep, setCurrentStep] = useState(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -118,7 +124,7 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
         } else {
           onBack();
         }
-      }, 1000);
+      }, 900);
     } else {
       setValidationError(t('error', lang));
     }
@@ -131,52 +137,47 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
   ];
 
   return (
-    <Box className="flex flex-col min-h-full pb-10">
-      {/* Header */}
-      <Box className="flex items-center justify-between py-2 mb-3 border-b border-slate-100 pb-3">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      {/* Header matching Web */}
+      <View style={styles.header}>
         {!isOnboarding || currentStep > 1 ? (
-          <Btn
-            onClick={goPrev}
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Btn>
+          <TouchableOpacity style={styles.headerBtn} onPress={goPrev}>
+            <ArrowLeft size={16} color="#334155" />
+          </TouchableOpacity>
         ) : (
-          <Box className="w-10" />
+          <View style={{ width: 40 }} />
         )}
 
-        <T className="text-base font-bold text-slate-900 inline-flex items-center gap-2">
-          <User className="w-4 h-4 text-slate-800" />
-          <T>{t('farmerProfile', lang)}</T>
-        </T>
+        <View style={styles.headerTitleRow}>
+          <User size={16} color="#1e293b" />
+          <Text style={styles.headerTitle}>{t('farmerProfile', lang)}</Text>
+        </View>
 
-        {/* Settings Button */}
-        <Btn
-          onClick={() => onNavigate('Settings')}
-          title="Settings & Farm Hub"
-          className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
+        <TouchableOpacity
+          style={styles.headerBtn}
+          onPress={() => onNavigate('Settings')}
         >
-          <Settings className="w-4 h-4" />
-        </Btn>
-      </Box>
+          <Settings size={16} color="#334155" />
+        </TouchableOpacity>
+      </View>
 
-      {/* Welcome Banner for onboarding */}
+      {/* Welcome Banner */}
       {isOnboarding && (
-        <Box className="mb-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-          <Box className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center mx-auto mb-2 text-slate-800 shadow-2xs">
-            <Sprout className="w-6 h-6" />
-          </Box>
-          <T className="font-extrabold text-slate-900 text-base mb-1">
-            {t('welcomeTitle', lang)}
-          </T>
-          <T className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-            {t('welcomeDesc', lang)}
-          </T>
-        </Box>
+        <View style={styles.welcomeCard}>
+          <View style={styles.welcomeIconBox}>
+            <Sprout size={24} color="#1e293b" />
+          </View>
+          <Text style={styles.welcomeTitle}>{t('welcomeTitle', lang)}</Text>
+          <Text style={styles.welcomeDesc}>{t('welcomeDesc', lang)}</Text>
+        </View>
       )}
 
-      {/* Step Indicators */}
-      <Box className="flex items-center justify-between mb-5 px-3">
+      {/* 3-Step Indicators */}
+      <View style={styles.stepRow}>
         {steps.map((s, idx) => {
           const stepNum = idx + 1;
           const isActive = currentStep === stepNum;
@@ -184,254 +185,444 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
           const IconComp = s.icon;
 
           return (
-            <Box key={idx} className="flex flex-col items-center flex-1">
-              <Box
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition border ${
-                  isActive
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
-                    : isDone
-                    ? 'border-slate-300 bg-slate-100 text-slate-800'
-                    : 'border-slate-200 bg-white text-slate-400'
-                }`}
+            <View key={idx} style={styles.stepItem}>
+              <View
+                style={[
+                  styles.stepCircle,
+                  isActive && styles.stepCircleActive,
+                  isDone && styles.stepCircleDone,
+                ]}
               >
-                {isDone ? <Check className="w-4 h-4" /> : <IconComp className="w-4 h-4" />}
-              </Box>
-              <T
-                className={`text-[11px] mt-1.5 font-medium ${
-                  isActive ? 'text-slate-900 font-bold' : 'text-slate-400'
-                }`}
-              >
+                {isDone ? (
+                  <Check size={16} color="#1e293b" />
+                ) : (
+                  <IconComp size={16} color={isActive ? '#ffffff' : '#94a3b8'} />
+                )}
+              </View>
+              <Text style={[styles.stepLabel, isActive && styles.stepLabelActive]}>
                 {s.en}
-              </T>
-            </Box>
+              </Text>
+            </View>
           );
         })}
-      </Box>
+      </View>
 
-      {/* Validation Error Banner */}
-      {validationError && (
-        <Box className="mb-4 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <T>{validationError}</T>
-        </Box>
-      )}
+      {validationError ? (
+        <View style={styles.errorBanner}>
+          <AlertCircle size={16} color="#0f172a" />
+          <Text style={styles.errorText}>{validationError}</Text>
+        </View>
+      ) : null}
 
-      {/* Saved Success Toast */}
-      {savedSuccess && (
-        <Box className="mb-4 p-3.5 rounded-xl border border-slate-200 bg-slate-900 text-white text-xs font-bold text-center flex items-center justify-center gap-2 shadow-xs">
-          <CheckCircle2 className="w-4 h-4 text-white" />
-          <T>{t('profileSaved', lang)}</T>
-        </Box>
-      )}
+      {savedSuccess ? (
+        <View style={styles.successBanner}>
+          <CheckCircle2 size={16} color="#ffffff" />
+          <Text style={styles.successText}>{t('profileSaved', lang)}</Text>
+        </View>
+      ) : null}
 
       {/* Step 1: Personal Info */}
       {currentStep === 1 && (
-        <Box className="space-y-4">
-          <Box className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-3">
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5 inline-flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-700" />
-                <T>{t('farmerName', lang)} *</T>
-              </T>
-              <Inp
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('namePH', lang)}
-                className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
-              />
-            </Box>
+        <View style={styles.card}>
+          <View>
+            <View style={styles.labelRow}>
+              <User size={14} color="#334155" />
+              <Text style={styles.label}>{t('farmerName', lang)} *</Text>
+            </View>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              placeholder={t('namePH', lang)}
+              placeholderTextColor="#94a3b8"
+            />
+          </View>
 
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5 inline-flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-slate-700" />
-                <T>{t('farmerPhone', lang)}</T>
-              </T>
-              <Inp
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={t('phonePH', lang)}
-                className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
-              />
-            </Box>
+          <View>
+            <View style={styles.labelRow}>
+              <Phone size={14} color="#334155" />
+              <Text style={styles.label}>{t('farmerPhone', lang)}</Text>
+            </View>
+            <TextInput
+              style={styles.input}
+              keyboardType="phone-pad"
+              value={phone}
+              onChangeText={setPhone}
+              placeholder={t('phonePH', lang)}
+              placeholderTextColor="#94a3b8"
+            />
+          </View>
 
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5 inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-700" />
-                <T>{t('farmerProvince', lang)} *</T>
-              </T>
-              <Box className="grid grid-cols-2 gap-2">
-                {PROVINCES.map((prov) => (
-                  <Btn
+          <View>
+            <View style={styles.labelRow}>
+              <MapPin size={14} color="#334155" />
+              <Text style={styles.label}>{t('farmerProvince', lang)} *</Text>
+            </View>
+            <View style={styles.twoColGrid}>
+              {PROVINCES.map((prov) => {
+                const selected = province === prov;
+                return (
+                  <TouchableOpacity
                     key={prov}
-                    type="button"
-                    onClick={() => setProvince(prov)}
-                    className={`p-3 rounded-xl text-xs font-bold border transition text-left ${
-                      province === prov
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                    }`}
+                    style={[styles.provBtn, selected && styles.provBtnSelected]}
+                    onPress={() => setProvince(prov)}
                   >
-                    {prov}
-                  </Btn>
-                ))}
-              </Box>
-            </Box>
-          </Box>
-        </Box>
+                    <Text style={[styles.provText, selected && styles.textWhite]}>
+                      {prov}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
       )}
 
       {/* Step 2: Location */}
       {currentStep === 2 && (
-        <Box className="space-y-4">
-          <Box className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-3">
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5">
-                {t('farmerDistrict', lang)}
-              </T>
-              <Inp
-                type="text"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder={t('districtPH', lang)}
-                className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
-              />
-            </Box>
+        <View style={styles.card}>
+          <View>
+            <Text style={styles.label}>{t('farmerDistrict', lang)}</Text>
+            <TextInput
+              style={styles.input}
+              value={district}
+              onChangeText={setDistrict}
+              placeholder={t('districtPH', lang)}
+              placeholderTextColor="#94a3b8"
+            />
+          </View>
 
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5">
-                {t('farmerTehsil', lang)}
-              </T>
-              <Inp
-                type="text"
-                value={tehsil}
-                onChange={(e) => setTehsil(e.target.value)}
-                placeholder={t('tehsilPH', lang)}
-                className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
-              />
-            </Box>
+          <View>
+            <Text style={styles.label}>{t('farmerTehsil', lang)}</Text>
+            <TextInput
+              style={styles.input}
+              value={tehsil}
+              onChangeText={setTehsil}
+              placeholder={t('tehsilPH', lang)}
+              placeholderTextColor="#94a3b8"
+            />
+          </View>
 
-            <Box className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-start gap-2 text-xs text-slate-500">
-              <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-              <T>
-                Accurate location information enables hyper-localized disease alerts and connects you with nearby buyers.
-              </T>
-            </Box>
-          </Box>
-        </Box>
+          <View style={styles.infoNote}>
+            <Info size={16} color="#94a3b8" style={{ marginTop: 2 }} />
+            <Text style={styles.infoNoteText}>
+              Accurate location information enables hyper-localized disease alerts and personalized crop advisories.
+            </Text>
+          </View>
+        </View>
       )}
 
       {/* Step 3: Land & Crops */}
       {currentStep === 3 && (
-        <Box className="space-y-4">
-          <Box className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4">
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1.5">
-                {t('farmerLand', lang)}
-              </T>
-              <Box className="relative">
-                <Inp
-                  type="number"
+        <View style={{ gap: 14 }}>
+          <View style={styles.card}>
+            <View>
+              <Text style={styles.label}>{t('farmerLand', lang)}</Text>
+              <View style={styles.acresRow}>
+                <TextInput
+                  style={[styles.input, { flex: 1, paddingRight: 60 }]}
+                  keyboardType="numeric"
                   value={landSize}
-                  onChange={(e) => setLandSize(e.target.value)}
+                  onChangeText={setLandSize}
                   placeholder={t('landPH', lang)}
-                  className="w-full p-3 pr-16 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-900 transition"
+                  placeholderTextColor="#94a3b8"
                 />
-                <T className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                  Acres
-                </T>
-              </Box>
-            </Box>
+                <Text style={styles.acresSuffix}>Acres</Text>
+              </View>
+            </View>
 
-            <Box>
-              <T className="block text-xs font-bold text-slate-800 mb-1 inline-flex items-center gap-1.5">
-                <Sprout className="w-3.5 h-3.5 text-slate-700" />
-                <T>{t('farmerCrops', lang)}</T>
-              </T>
-              <T className="text-[11px] text-slate-400 mb-2">
+            <View>
+              <View style={styles.labelRow}>
+                <Sprout size={14} color="#334155" />
+                <Text style={styles.label}>{t('farmerCrops', lang)}</Text>
+              </View>
+              <Text style={styles.cropsSubHint}>
                 Select one or more cultivated crops
-              </T>
-              <Box className="grid grid-cols-3 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              </Text>
+              <View style={styles.threeColGrid}>
                 {CROPS.map((crop) => {
                   const selected = selectedCrops.includes(crop.en);
                   return (
-                    <Btn
+                    <TouchableOpacity
                       key={crop.en}
-                      type="button"
-                      onClick={() => toggleCrop(crop.en)}
-                      className={`p-2 rounded-xl text-xs font-semibold border transition text-center ${
-                        selected
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
+                      style={[styles.cropChip, selected && styles.cropChipSelected]}
+                      onPress={() => toggleCrop(crop.en)}
                     >
-                      {crop.name || crop.en}
-                    </Btn>
+                      <Text
+                        style={[styles.cropChipText, selected && styles.textWhite]}
+                        numberOfLines={1}
+                      >
+                        {crop.name || crop.en}
+                      </Text>
+                    </TouchableOpacity>
                   );
                 })}
-              </Box>
-            </Box>
-          </Box>
+              </View>
+            </View>
+          </View>
 
-          {/* Profile Summary Card */}
-          <Box className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
-            <T className="font-bold text-slate-900 mb-2 inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-slate-800" />
-              <T>Profile Summary</T>
-            </T>
-            <T><T className="font-semibold text-slate-800">Name:</T> {name || '—'}</T>
-            {phone && <T><T className="font-semibold text-slate-800">Phone:</T> {phone}</T>}
-            <T><T className="font-semibold text-slate-800">Province:</T> {province || '—'}</T>
-            {district && <T><T className="font-semibold text-slate-800">District:</T> {district}</T>}
-            {landSize && <T><T className="font-semibold text-slate-800">Land:</T> {landSize} Acres</T>}
-            {selectedCrops.length > 0 && (
-              <T><T className="font-semibold text-slate-800">Crops:</T> {selectedCrops.join(', ')}</T>
-            )}
-          </Box>
-        </Box>
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryTitleRow}>
+              <CheckCircle2 size={16} color="#1e293b" />
+              <Text style={styles.summaryTitle}>Profile Summary</Text>
+            </View>
+            <Text style={styles.summaryText}>
+              <Text style={styles.summaryBold}>Name: </Text>
+              {name || '—'}
+            </Text>
+            {phone ? (
+              <Text style={styles.summaryText}>
+                <Text style={styles.summaryBold}>Phone: </Text>
+                {phone}
+              </Text>
+            ) : null}
+            <Text style={styles.summaryText}>
+              <Text style={styles.summaryBold}>Province: </Text>
+              {province || '—'}
+            </Text>
+            {district ? (
+              <Text style={styles.summaryText}>
+                <Text style={styles.summaryBold}>District: </Text>
+                {district}
+              </Text>
+            ) : null}
+            {landSize ? (
+              <Text style={styles.summaryText}>
+                <Text style={styles.summaryBold}>Land: </Text>
+                {landSize} Acres
+              </Text>
+            ) : null}
+            {selectedCrops.length > 0 ? (
+              <Text style={styles.summaryText}>
+                <Text style={styles.summaryBold}>Crops: </Text>
+                {selectedCrops.join(', ')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
       )}
 
-      {/* Step Navigation Buttons */}
-      <Box className="mt-5 flex gap-3">
+      {/* Next / Save Button */}
+      <View style={styles.btnWrap}>
         {currentStep < 3 ? (
-          <Btn
-            onClick={goNext}
-            className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            <T>Next</T>
-            <ChevronRight className="w-4 h-4" />
-          </Btn>
+          <TouchableOpacity style={styles.primaryBtn} onPress={goNext}>
+            <Text style={styles.primaryBtnText}>Next</Text>
+            <ChevronRight size={16} color="#ffffff" />
+          </TouchableOpacity>
         ) : (
-          <Btn
-            onClick={handleSave}
+          <TouchableOpacity
+            style={[styles.primaryBtn, saving && { opacity: 0.5 }]}
+            onPress={handleSave}
             disabled={saving}
-            className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm transition active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {saving ? (
-              <T>Saving profile...</T>
+              <Text style={styles.primaryBtnText}>Saving profile...</Text>
             ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                <T>{t('saveProfile', lang)}</T>
-              </>
+              <View style={styles.btnInner}>
+                <CheckCircle2 size={16} color="#ffffff" />
+                <Text style={styles.primaryBtnText}>{t('saveProfile', lang)}</Text>
+              </View>
             )}
-          </Btn>
+          </TouchableOpacity>
         )}
-      </Box>
+      </View>
 
-      {/* Sign Out Option */}
-      {!isOnboarding && onSignOut && (
-        <Box className="mt-4 pt-4 border-t border-slate-100 flex justify-center">
-          <Btn
-            type="button"
-            onClick={onSignOut}
-            className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline transition"
-          >
-            Sign Out of Account
-          </Btn>
-        </Box>
-      )}
-    </Box>
+      {!isOnboarding && onSignOut ? (
+        <View style={styles.signOutWrap}>
+          <TouchableOpacity onPress={onSignOut}>
+            <Text style={styles.signOutText}>Sign Out of Account</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  welcomeCard: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  welcomeIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  welcomeTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 4 },
+  welcomeDesc: { fontSize: 12, color: '#64748b', textAlign: 'center', maxWidth: 260, lineHeight: 18 },
+  stepRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 },
+  stepItem: { flex: 1, alignItems: 'center' },
+  stepCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCircleActive: { borderColor: '#0f172a', backgroundColor: '#0f172a' },
+  stepCircleDone: { borderColor: '#cbd5e1', backgroundColor: '#f1f5f9' },
+  stepLabel: { fontSize: 11, marginTop: 6, color: '#94a3b8', fontWeight: '500' },
+  stepLabelActive: { color: '#0f172a', fontWeight: '700' },
+  errorBanner: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f1f5f9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: { fontSize: 12, color: '#0f172a', flex: 1 },
+  successBanner: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  successText: { fontSize: 12, fontWeight: '700', color: '#ffffff' },
+  card: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    gap: 14,
+  },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  label: { fontSize: 12, fontWeight: '700', color: '#1e293b', marginBottom: 4 },
+  input: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    fontSize: 14,
+    color: '#0f172a',
+  },
+  twoColGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  provBtn: {
+    width: '48%',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+  },
+  provBtnSelected: { borderColor: '#0f172a', backgroundColor: '#0f172a' },
+  provText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  textWhite: { color: '#ffffff' },
+  infoNote: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  infoNoteText: { fontSize: 12, color: '#64748b', flex: 1, lineHeight: 18 },
+  acresRow: { position: 'relative', justifyContent: 'center' },
+  acresSuffix: {
+    position: 'absolute',
+    right: 14,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94a3b8',
+  },
+  cropsSubHint: { fontSize: 11, color: '#94a3b8', marginBottom: 8 },
+  threeColGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  cropChip: {
+    width: '31%',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+  },
+  cropChipSelected: { borderColor: '#0f172a', backgroundColor: '#0f172a' },
+  cropChipText: { fontSize: 12, fontWeight: '600', color: '#334155' },
+  summaryCard: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    gap: 4,
+  },
+  summaryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  summaryTitle: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  summaryText: { fontSize: 12, color: '#475569' },
+  summaryBold: { fontWeight: '700', color: '#1e293b' },
+  btnWrap: { paddingTop: 8 },
+  primaryBtn: {
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  primaryBtnText: { fontSize: 14, fontWeight: '800', color: '#ffffff' },
+  signOutWrap: {
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    alignItems: 'center',
+  },
+  signOutText: { fontSize: 12, fontWeight: '600', color: '#334155' },
+});

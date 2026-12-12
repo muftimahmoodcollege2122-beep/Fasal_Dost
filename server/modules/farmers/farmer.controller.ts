@@ -36,36 +36,6 @@ export class FarmerController {
     }
   }
 
-  public async verifySeller(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const uid = resolveUid(req);
-      const verified = await farmerService.verifySeller(uid, req.body);
-      sendResponse(res, verified, 200);
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  public async getVerifications(_req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const verifications = await farmerService.getPendingVerifications();
-      sendResponse(res, verifications);
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  public async reviewVerification(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const targetUid = (req.params.uid as string) || req.body.userId;
-      const { decision, reason, reviewer } = req.body;
-      const result = await farmerService.reviewVerification(targetUid, decision, reason, reviewer);
-      sendResponse(res, result);
-    } catch (err) {
-      next(err);
-    }
-  }
-
   public async getStats(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const uid = resolveUid(req);

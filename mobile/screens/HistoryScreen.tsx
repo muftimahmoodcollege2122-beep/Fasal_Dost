@@ -1,10 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/HistoryScreen.tsx
-// Displays previous crop disease scans saved on the device (Professional White)
+// mobile/screens/HistoryScreen.tsx
+// Displays previous crop disease scans saved on the database (Clean Black & White)
+// Identical to src/screens/HistoryScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
-import { Box, Btn, Img, T } from '../ui/web';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  Modal,
+} from 'react-native';
 import {
   ArrowLeft,
   History,
@@ -16,22 +25,19 @@ import {
   Bug,
   Calendar,
   ChevronRight,
-  Loader2,
-} from '../ui/icons';
+} from 'lucide-react-native';
 import { Language, t } from '../utils/i18n';
 import { getHistory, clearHistory, deleteHistoryItem, HistoryItem } from '../utils/store';
 
-interface HistoryScreenProps {
-  lang: Language;
-  onNavigate: (screen: string, params?: any) => void;
-  onBack: () => void;
-}
-
-export const HistoryScreen: React.FC<HistoryScreenProps> = ({
+export function HistoryScreen({
   lang,
   onNavigate,
   onBack,
-}) => {
+}: {
+  lang: Language;
+  onNavigate: (screen: string, params?: any) => void;
+  onBack: () => void;
+}) {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -53,8 +59,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     });
   };
 
-  const handleDeleteItem = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const handleDeleteItem = async (id: string) => {
     const ok = await deleteHistoryItem(id);
     if (ok) {
       setItems((prev) => prev.filter((i) => i.id !== id));
@@ -83,178 +88,297 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   const severityColor = (sev?: string) => {
     const s = sev?.toLowerCase();
-    if (s === 'high') return '#DC2626';
-    if (s === 'medium') return '#D97706';
-    return '#16A34A';
+    if (s === 'high' || s === 'critical') return '#0f172a';
+    if (s === 'medium') return '#475569';
+    return '#64748b';
   };
 
   return (
-    <Box className="flex flex-col min-h-full pb-10">
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Header */}
-      <Box className="flex items-center justify-between py-2 mb-3 border-b border-slate-100 pb-3">
-        <Btn
-          onClick={onBack}
-          className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Btn>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.headerBtn} onPress={onBack}>
+          <ArrowLeft size={16} color="#334155" />
+        </TouchableOpacity>
 
-        <T className="text-base font-bold text-slate-900 inline-flex items-center gap-2">
-          <History className="w-4 h-4 text-slate-800" />
-          <T>{t('history', lang)}</T>
-        </T>
+        <View style={styles.headerTitleRow}>
+          <History size={16} color="#1e293b" />
+          <Text style={styles.headerTitle}>{t('history', lang)}</Text>
+        </View>
 
         {items.length > 0 ? (
-          <Btn
-            onClick={() => setClearConfirmOpen(true)}
-            title="Clear All History"
-            className="w-10 h-10 rounded-full border border-rose-200 bg-rose-50 flex items-center justify-center text-rose-700 hover:bg-rose-100 transition active:scale-95 shadow-2xs"
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={() => setClearConfirmOpen(true)}
           >
-            <Trash2 className="w-4 h-4" />
-          </Btn>
+            <Trash2 size={16} color="#334155" />
+          </TouchableOpacity>
         ) : (
-          <Box className="w-10" />
+          <View style={{ width: 40 }} />
         )}
-      </Box>
+      </View>
 
       {/* Clear Confirmation Modal */}
-      {clearConfirmOpen && (
-        <Box className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <Box className="bg-white border border-slate-200 rounded-2xl max-w-xs w-full p-5 text-center space-y-4 shadow-xl">
-            <Box className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center mx-auto text-amber-600">
-              <AlertTriangle className="w-6 h-6" />
-            </Box>
-            <T className="text-sm font-bold text-slate-900">
-              {t('clearConfirm', lang)}
-            </T>
-            <Box className="flex gap-2">
-              <Btn
-                onClick={handleClearAll}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700"
+      <Modal
+        visible={clearConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setClearConfirmOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconBox}>
+              <AlertTriangle size={24} color="#0f172a" />
+            </View>
+            <Text style={styles.modalTitle}>{t('clearConfirm', lang)}</Text>
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity style={styles.modalConfirmBtn} onPress={handleClearAll}>
+                <Text style={styles.modalConfirmText}>{t('yes', lang)}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setClearConfirmOpen(false)}
               >
-                {t('yes', lang)}
-              </Btn>
-              <Btn
-                onClick={() => setClearConfirmOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50"
-              >
-                {t('cancel', lang)}
-              </Btn>
-            </Box>
-          </Box>
-        </Box>
-      )}
+                <Text style={styles.modalCancelText}>{t('cancel', lang)}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
-      {/* List content */}
+      {/* Content */}
       {loading ? (
-        <Box className="flex-1 flex items-center justify-center py-20 text-slate-400">
-          <Loader2 className="animate-spin h-7 w-7" />
-        </Box>
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="large" color="#94a3b8" />
+        </View>
       ) : items.length === 0 ? (
-        <Box className="flex flex-col items-center justify-center text-center py-20 px-4 space-y-2">
-          <Box className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center mx-auto mb-2 text-slate-400">
-            <Sprout className="w-8 h-8" />
-          </Box>
-          <T className="text-base font-bold text-slate-800">{t('noHistory', lang)}</T>
-          <T className="text-xs text-slate-500 max-w-xs leading-relaxed">
-            {t('noHistoryDesc', lang)}
-          </T>
-        </Box>
+        <View style={styles.emptyWrap}>
+          <View style={styles.emptyIconBox}>
+            <Sprout size={32} color="#94a3b8" />
+          </View>
+          <Text style={styles.emptyTitle}>{t('noHistory', lang)}</Text>
+          <Text style={styles.emptyDesc}>{t('noHistoryDesc', lang)}</Text>
+        </View>
       ) : (
-        <Box className="space-y-3">
+        <View style={styles.listGap}>
           {items.map((item) => {
             const diseases = Array.isArray(item.result?.diseases) ? item.result.diseases : [];
             const firstDisease = diseases[0];
             const isHealthy = item.result?.is_healthy;
 
             return (
-              <Box
+              <TouchableOpacity
                 key={item.id}
-                onClick={() => openItem(item)}
-                className="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 transition cursor-pointer shadow-2xs"
+                style={styles.card}
+                onPress={() => openItem(item)}
+                activeOpacity={0.85}
               >
-                {/* Thumbnail */}
-                {item.imageUri ? (
-                  <Img
-                    src={item.imageUri}
-                    alt="Thumbnail"
-                    className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-100"
-                  />
-                ) : (
-                  <Box className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
-                    <Leaf className="w-6 h-6" />
-                  </Box>
-                )}
+                <View style={styles.thumbBox}>
+                  <Leaf size={20} color="#94a3b8" />
+                </View>
 
-                {/* Info */}
-                <Box className="flex-1 min-w-0">
-                  <T className="text-sm font-bold text-slate-900 truncate mb-0.5 inline-flex items-center gap-1.5 w-full">
+                <View style={styles.cardBody}>
+                  <View style={styles.cardTitleRow}>
                     {isHealthy ? (
                       <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-slate-800 shrink-0" />
-                        <T className="truncate">{t('healthy', lang)}</T>
+                        <CheckCircle2 size={14} color="#1e293b" />
+                        <Text style={styles.cardTitle} numberOfLines={1}>
+                          {t('healthy', lang)}
+                        </Text>
                       </>
                     ) : firstDisease ? (
                       <>
-                        <Bug className="w-3.5 h-3.5 text-slate-800 shrink-0" />
-                        <T className="truncate">
+                        <Bug size={14} color="#1e293b" />
+                        <Text style={styles.cardTitle} numberOfLines={1}>
                           {firstDisease.disease_name_en}
-                        </T>
+                        </Text>
                       </>
                     ) : (
                       <>
-                        <Leaf className="w-3.5 h-3.5 text-slate-800 shrink-0" />
-                        <T className="truncate">{t('diagnosis', lang)}</T>
+                        <Leaf size={14} color="#1e293b" />
+                        <Text style={styles.cardTitle} numberOfLines={1}>
+                          {t('diagnosis', lang)}
+                        </Text>
                       </>
                     )}
-                  </T>
+                  </View>
 
                   {!isHealthy && firstDisease?.severity && (
-                    <T
-                      style={{ color: severityColor(firstDisease.severity) }}
-                      className="text-xs font-semibold block"
+                    <Text
+                      style={[
+                        styles.severityText,
+                        { color: severityColor(firstDisease.severity) },
+                      ]}
                     >
                       ● {t(firstDisease.severity, lang)}
-                    </T>
+                    </Text>
                   )}
 
                   {diseases.length > 1 && (
-                    <T className="text-[11px] text-slate-600 font-medium block">
+                    <Text style={styles.multiText}>
                       +{diseases.length - 1} {t('multipleDetected', lang)}
-                    </T>
+                    </Text>
                   )}
 
-                  {item.cropName && (
-                    <T className="text-xs text-slate-600 flex items-center gap-1 truncate mt-0.5">
-                      <Sprout className="w-3 h-3 text-slate-400 shrink-0" />
-                      <T className="truncate">{item.cropName}</T>
-                    </T>
-                  )}
+                  {item.cropName ? (
+                    <View style={styles.metaRow}>
+                      <Sprout size={12} color="#94a3b8" />
+                      <Text style={styles.cropText} numberOfLines={1}>
+                        {item.cropName}
+                      </Text>
+                    </View>
+                  ) : null}
 
-                  <T className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
-                    <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                    <T>{formatDate(item.date)}</T>
-                  </T>
-                </Box>
+                  <View style={styles.metaRow}>
+                    <Calendar size={12} color="#94a3b8" />
+                    <Text style={styles.dateText}>{formatDate(item.date)}</Text>
+                  </View>
+                </View>
 
-                {/* Delete button + arrow */}
-                <Box className="flex items-center gap-2 shrink-0">
-                  <Btn
-                    onClick={(e) => handleDeleteItem(e, item.id)}
-                    title="Delete Scan"
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                <View style={styles.rightActions}>
+                  <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => handleDeleteItem(item.id)}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </Btn>
-                  <Box className="text-slate-300">
-                    <ChevronRight className="w-4 h-4" />
-                  </Box>
-                </Box>
-              </Box>
+                    <Trash2 size={16} color="#94a3b8" />
+                  </TouchableOpacity>
+                  <ChevronRight size={16} color="#cbd5e1" />
+                </View>
+              </TouchableOpacity>
             );
           })}
-        </Box>
+        </View>
       )}
-    </Box>
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 16, paddingBottom: 32, gap: 16, flexGrow: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalCard: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 16,
+    maxWidth: 320,
+    width: '100%',
+    padding: 20,
+    alignItems: 'center',
+    gap: 14,
+  },
+  modalIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a', textAlign: 'center' },
+  modalBtnRow: { flexDirection: 'row', gap: 8, width: '100%' },
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+  },
+  modalConfirmText: { color: '#ffffff', fontWeight: '700', fontSize: 12 },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  modalCancelText: { color: '#334155', fontWeight: '600', fontSize: 12 },
+  loadingWrap: { paddingVertical: 80, alignItems: 'center', justifyContent: 'center' },
+  emptyWrap: {
+    paddingVertical: 80,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#1e293b' },
+  emptyDesc: {
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+    maxWidth: 260,
+    lineHeight: 18,
+  },
+  listGap: { gap: 12 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  thumbBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardBody: { flex: 1, gap: 2 },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a', flex: 1 },
+  severityText: { fontSize: 12, fontWeight: '600' },
+  multiText: { fontSize: 11, color: '#475569', fontWeight: '500' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  cropText: { fontSize: 12, color: '#475569' },
+  dateText: { fontSize: 10, color: '#94a3b8' },
+  rightActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  deleteBtn: { padding: 8 },
+});

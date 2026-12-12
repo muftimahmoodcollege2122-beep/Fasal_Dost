@@ -1,7 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // server/core/queue.ts
-// BullMQ-Compatible Async Job Queue Worker for Background Tasks & AI Processing
+// Redis-Backed Async Job Queue Worker for Background Tasks & AI Processing
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { redisCache } from './redis';
 
 export interface Job<T = any> {
   id: string;
@@ -37,6 +39,8 @@ export class JobQueue<T = any> {
       timestamp: Date.now(),
     };
 
+    await redisCache.set(`queue:${this.name}:${jobId}`, { status: 'queued', ...job }, 3600);
+
     if (options.delay && options.delay > 0) {
       setTimeout(() => {
         this.queue.push(job);
@@ -61,10 +65,13 @@ export class JobQueue<T = any> {
         try {
           job.attempts += 1;
           await handler(job);
+          await redisCache.set(`queue:${this.name}:${job.id}`, { status: 'completed', id: job.id }, 300);
         } catch (err) {
           console.error(`[JobQueue:${this.name}] Job ${job.id} failed (attempt ${job.attempts}):`, err);
           if (job.attempts < 3) {
             this.queue.push(job);
+          } else {
+            await redisCache.set(`queue:${this.name}:${job.id}`, { status: 'failed', id: job.id }, 3600);
           }
         }
       }
@@ -81,7 +88,6 @@ export class JobQueue<T = any> {
   }
 }
 
-// Pre-configured Queues
 export const diagnosticsQueue = new JobQueue<{ scanId: string; imageBase64: string; cropName: string }>('diagnostics');
 export const notificationQueue = new JobQueue<{ to: string; subject: string; body: string }>('notifications');
 export const searchIndexQueue = new JobQueue<{ action: 'upsert' | 'delete'; type: string; id: string; payload: any }>('search-index');

@@ -41,13 +41,17 @@ export interface DiagnosticResultDto {
   prevention_en: string;
   prevention_ur?: string;
   prevention_localized?: string;
-  ai_provider?: 'openrouter' | 'gemini' | 'botanical_expert';
+  ai_provider?: 'openrouter' | 'gemini' | 'botanical_expert' | 'external-ai-service' | 'local-triage';
   ai_model?: string;
+  pipeline_version?: string;
+  pipeline_trace?: Array<{
+    stage: string;
+    status: string;
+    durationMs: number;
+    detail?: string;
+  }>;
   language?: string;
   createdAt?: string;
-  scans_today?: number;
-  scans_remaining?: number;
-  daily_limit?: number;
 }
 
 export interface ScanCropRequestDto {
@@ -65,7 +69,6 @@ export interface ScanCropRequestDto {
 
 export interface IDiagnosticsModule {
   analyzeAndRecordCrop(dto: ScanCropRequestDto): Promise<DiagnosticResultDto>;
-  getDailyScanStatus(userId?: string, clientIp?: string): Promise<{ scansToday: number; scansRemaining: number; dailyLimit: number }>;
   getScanHistory(userId: string, limit?: number): Promise<DiagnosticResultDto[]>;
   getScanByCode(scanCode: string, userId?: string): Promise<DiagnosticResultDto | null>;
   deleteScan(scanCode: string, userId?: string): Promise<boolean>;

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // src/App.tsx
-// Root application component for FasalDost (Web edition)
+// Root application component for FasalDost (Clean Monochrome Minimalist UI)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
@@ -13,14 +13,6 @@ import { OnboardingScreen } from './screens/OnboardingScreen';
 import { AuthScreen } from './modules/auth';
 import { HomeScreen, FarmerProfileScreen, SettingsScreen } from './modules/farmer';
 import { ScanScreen, ResultScreen, HistoryScreen } from './modules/diagnostics';
-import { SubscriptionScreen } from './screens/SubscriptionScreen';
-import { UpdateToast } from './components/UpdateToast';
-import {
-  MarketplaceScreen,
-  CreateListingScreen,
-  ListingDetailScreen,
-  SellerVerificationScreen,
-} from './modules/marketplace';
 
 interface NavigationState {
   screen: string;
@@ -52,8 +44,8 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center text-slate-800">
-          <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center mb-4 text-rose-600 shadow-2xs">
+        <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center text-slate-900">
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-4 text-slate-900">
             <AlertTriangle className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 mb-2">
@@ -64,7 +56,7 @@ class ErrorBoundary extends React.Component<
           </p>
           <button
             onClick={this.handleRetry}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-slate-900 text-white font-extrabold text-sm active:scale-95 transition shadow-sm hover:bg-slate-800"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs active:scale-[0.98] transition-all cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Retry</span>
@@ -142,30 +134,21 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <UpdateToast />
       <div
         dir={isRTL(lang) ? 'rtl' : 'ltr'}
-        className="min-h-screen bg-slate-100/90 flex items-center justify-center p-0 sm:p-5 text-slate-900"
+        className="min-h-screen bg-slate-50 text-slate-900 flex flex-col"
       >
-        {/* Mobile App Container Frame - Professional White */}
-        <div className="w-full max-w-md min-h-screen sm:min-h-[850px] sm:max-h-[920px] bg-white sm:rounded-[32px] sm:border sm:border-slate-200/90 sm:shadow-[0_20px_50px_rgba(15,23,42,0.08)] flex flex-col overflow-hidden relative">
-          
-          {/* 3-Second Play Store Launch Splash Screen */}
-          {showSplash && (
-            <SplashScreen
-              durationMs={3000}
-              onFinish={() => setShowSplash(false)}
-            />
-          )}
+        {/* 3-Second Launch Splash Screen */}
+        {showSplash && (
+          <SplashScreen
+            durationMs={3000}
+            onFinish={() => setShowSplash(false)}
+          />
+        )}
 
-          {/* Subtle top indicator bar on desktop */}
-          <div className="hidden sm:flex justify-center pt-3 pb-1">
-            <div className="w-16 h-1 rounded-full bg-slate-200" />
-          </div>
-
-          {/* Screen Content Area */}
-          <div className="flex-1 overflow-y-auto px-4 pt-2 pb-4 bg-white flex flex-col">
-            {/* 1. Mandatory 5-Point Farmer Onboarding right after splash screen */}
+        {/* Mobile-first Centered Container */}
+        <div className="w-full max-w-md mx-auto flex-1 flex flex-col relative bg-white min-h-screen sm:border-x sm:border-slate-200/80">
+          <div className="flex-1 p-4 flex flex-col">
             {!showSplash && !hasCompletedOnboarding ? (
               <OnboardingScreen
                 currentLang={lang}
@@ -184,10 +167,7 @@ export default function App() {
             ) : (
               <>
                 {currentNav.screen === 'Home' && (
-                  <HomeScreen
-                    lang={lang}
-                    onNavigate={navigate}
-                  />
+                  <HomeScreen lang={lang} onNavigate={navigate} />
                 )}
 
                 {currentNav.screen === 'Scan' && (
@@ -234,48 +214,6 @@ export default function App() {
                     onNavigate={navigate}
                     onBack={goBack}
                     onSignOut={handleSignOut}
-                  />
-                )}
-
-                {currentNav.screen === 'Subscription' && (
-                  <SubscriptionScreen
-                    lang={lang}
-                    onBack={goBack}
-                  />
-                )}
-
-                {currentNav.screen === 'Marketplace' && (
-                  <MarketplaceScreen
-                    lang={lang}
-                    onNavigate={navigate}
-                    onBack={goBack}
-                  />
-                )}
-
-                {currentNav.screen === 'CreateListing' && (
-                  <CreateListingScreen
-                    lang={lang}
-                    onNavigate={navigate}
-                    onBack={goBack}
-                  />
-                )}
-
-                {currentNav.screen === 'SellerVerification' && (
-                  <SellerVerificationScreen
-                    lang={lang}
-                    onNavigate={navigate}
-                    onBack={goBack}
-                    onVerifiedSuccess={() => navigate('CreateListing')}
-                  />
-                )}
-
-                {currentNav.screen === 'ListingDetail' && (
-                  <ListingDetailScreen
-                    lang={lang}
-                    listing={currentNav.params?.listing}
-                    isOwner={currentNav.params?.isOwner}
-                    onNavigate={navigate}
-                    onBack={goBack}
                   />
                 )}
               </>

@@ -1,35 +1,40 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/HomeScreen.tsx
-// Main Landing Screen for FasalDost (Professional White Edition)
+// mobile/screens/HomeScreen.tsx
+// Main Landing Screen for FasalDost (Clean Monochrome Minimalist Design)
+// Identical to src/screens/HomeScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect } from 'react';
-import { pickMedia } from '../utils/media';
-import { Box, Btn, Inp, T } from '../ui/web';
 import {
-  Store,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+} from 'react-native';
+import {
   History,
-  User,
   Settings,
   Sprout,
   Camera,
   Image as ImageIcon,
-  ChevronRight,
   Sparkles,
   ShieldCheck,
-} from '../ui/icons';
+} from 'lucide-react-native';
 import { Language, t } from '../utils/i18n';
-import { setImage, getFarmerProfile, isProfileComplete } from '../utils/store';
+import { getFarmerProfile, isProfileComplete } from '../utils/store';
 
-interface HomeScreenProps {
-  lang: Language;
-  onNavigate: (screen: string, params?: any) => void;
-}
-
-export const HomeScreen: React.FC<HomeScreenProps> = ({
+export function HomeScreen({
   lang,
   onNavigate,
-}) => {
+  onPickImage,
+  onCaptureImage,
+}: {
+  lang: Language;
+  onNavigate: (screen: string, params?: any) => void;
+  onPickImage?: () => void;
+  onCaptureImage?: () => void;
+}) {
   const [farmerName, setFarmerName] = useState('');
 
   useEffect(() => {
@@ -46,150 +51,212 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     })();
   }, []);
 
-  const pickAndScan = async (source: 'camera' | 'gallery') => {
-    const [img] = await pickMedia({ source });
-    if (!img) return;
-    setImage(img.dataUrl, img.base64);
-    onNavigate('Scan');
-  };
-
   return (
-    <Box className="flex flex-col min-h-full pb-10">
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Top Bar matching Web */}
+      <View style={styles.topBar}>
+        <View style={styles.brandRow}>
+          <View style={styles.fdBadge}>
+            <Text style={styles.fdBadgeText}>FD</Text>
+          </View>
+          <View>
+            <Text style={styles.brandTitle}>{t('appName', lang)}</Text>
+            <Text style={styles.brandSub}>{t('agritechAi', lang)}</Text>
+          </View>
+        </View>
 
-      {/* Top Bar: Clean Action Icons */}
-      <Box className="flex items-center justify-between py-2 mb-4 border-b border-slate-100 pb-3">
-        <Box className="flex items-center gap-2">
-          <Box className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs">
-            FD
-          </Box>
-          <T className="text-xs font-bold text-slate-700 tracking-wide uppercase">
-            {t('agritechAi', lang)}
-          </T>
-        </Box>
-
-        <Box className="flex items-center gap-2">
-          {/* Recent Scans / History Icon */}
-          <Btn
-            onClick={() => onNavigate('History')}
-            title="Recent Scans"
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => onNavigate('History')}
           >
-            <History className="w-4 h-4" />
-          </Btn>
-
-          {/* Marketplace Icon */}
-          <Btn
-            onClick={() => onNavigate('Marketplace')}
-            title="Marketplace"
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
+            <History size={16} color="#334155" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => onNavigate('Settings')}
           >
-            <Store className="w-4 h-4" />
-          </Btn>
+            <Settings size={16} color="#334155" />
+          </TouchableOpacity>
+        </View>
+      </View>
 
-          {/* Settings Icon (Houses Farmer Profile & Preferences) */}
-          <Btn
-            onClick={() => onNavigate('Settings')}
-            title="Settings & Farmer Profile"
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
+      {/* Hero Card matching Web */}
+      <View style={styles.heroCard}>
+        <View>
+          <View style={styles.heroHeadingRow}>
+            <Sprout size={20} color="#0f172a" />
+            <Text style={styles.heroTitle}>{t('appName', lang)}</Text>
+          </View>
+
+          {farmerName ? (
+            <Text style={styles.welcomeBack}>
+              {t('welcomeBack', lang)}, {farmerName}
+            </Text>
+          ) : null}
+
+          <Text style={styles.heroSub}>{t('subtitle', lang)}</Text>
+        </View>
+
+        <View style={styles.ctaGap}>
+          <TouchableOpacity
+            style={styles.primaryCta}
+            onPress={() => (onCaptureImage ? onCaptureImage() : onNavigate('Scan'))}
+            activeOpacity={0.85}
           >
-            <Settings className="w-4 h-4" />
-          </Btn>
-        </Box>
-      </Box>
+            <Camera size={16} color="#ffffff" />
+            <Text style={styles.primaryCtaText}>{t('takePhoto', lang)}</Text>
+          </TouchableOpacity>
 
-      {/* Hero Section */}
-      <Box className="flex flex-col items-center text-center my-3">
-        <Box className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-3 shadow-xs text-slate-900">
-          <Sprout className="w-8 h-8" />
-        </Box>
-        <T className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1">
-          {t('appName', lang)}
-        </T>
+          <TouchableOpacity
+            style={styles.secondaryCta}
+            onPress={() => (onPickImage ? onPickImage() : onNavigate('Scan'))}
+            activeOpacity={0.85}
+          >
+            <ImageIcon size={16} color="#334155" />
+            <Text style={styles.secondaryCtaText}>{t('uploadPhoto', lang)}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
-        {farmerName && (
-          <T className="text-sm font-semibold text-slate-700 mb-1">
-            {t('welcomeBack', lang)}, {farmerName}
-          </T>
-        )}
+      {/* How It Works Card matching Web */}
+      <View style={styles.howCard}>
+        <Text style={styles.howHeading}>{t('howItWorks', lang)}</Text>
 
-        <T className="text-xs text-slate-500 max-w-xs leading-relaxed">
-          {t('subtitle', lang)}
-        </T>
-      </Box>
+        <View style={styles.howSteps}>
+          <View style={styles.howRow}>
+            <View style={styles.howIconBox}>
+              <Camera size={16} color="#0f172a" />
+            </View>
+            <View style={styles.howTextWrap}>
+              <Text style={styles.howTitle}>{t('step1Title', lang)}</Text>
+              <Text style={styles.howDesc}>{t('step1Desc', lang)}</Text>
+            </View>
+          </View>
 
-      {/* Primary Actions */}
-      <Box className="flex flex-col gap-3 my-4">
-        {/* Take Photo Button - Solid Professional Dark CTA */}
-        <Btn
-          onClick={() => pickAndScan('camera')}
-          className="w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-base shadow-sm transition active:scale-[0.98] cursor-pointer"
-        >
-          <Camera className="w-5 h-5 shrink-0" />
-          <T>{t('takePhoto', lang)}</T>
-        </Btn>
+          <View style={styles.howRow}>
+            <View style={styles.howIconBox}>
+              <Sparkles size={16} color="#0f172a" />
+            </View>
+            <View style={styles.howTextWrap}>
+              <Text style={styles.howTitle}>{t('step2Title', lang)}</Text>
+              <Text style={styles.howDesc}>{t('step2Desc', lang)}</Text>
+            </View>
+          </View>
 
-        {/* Upload from Gallery Button - Professional Crisp White */}
-        <Btn
-          onClick={() => pickAndScan('gallery')}
-          className="w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-2xl border border-slate-200 bg-white text-slate-800 font-bold text-sm hover:bg-slate-50 transition active:scale-[0.98] shadow-2xs cursor-pointer"
-        >
-          <ImageIcon className="w-5 h-5 text-slate-700 shrink-0" />
-          <T>{t('uploadPhoto', lang)}</T>
-        </Btn>
-
-        {/* Marketplace Promo Banner - Clean Crisp Card */}
-        <Btn
-          onClick={() => onNavigate('Marketplace')}
-          className="w-full flex items-center justify-between p-4 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50/80 transition active:scale-[0.98] shadow-2xs text-start cursor-pointer"
-        >
-          <Box className="flex items-center gap-3">
-            <Box className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-800 shrink-0">
-              <Store className="w-5 h-5" />
-            </Box>
-            <Box>
-              <T className="font-extrabold text-slate-900 text-sm">
-                {t('marketplace', lang)}
-              </T>
-              <T className="text-xs text-slate-500 mt-0.5">
-                {t('marketplaceSubtitle', lang)}
-              </T>
-            </Box>
-          </Box>
-          <Box className="text-slate-400">
-            <ChevronRight className="w-5 h-5 rtl:rotate-180" />
-          </Box>
-        </Btn>
-      </Box>
-
-      {/* How It Works Section */}
-      <Box className="mt-2 p-4 rounded-2xl border border-slate-200 bg-slate-50/80">
-        <T className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 text-center">
-          {t('howItWorks', lang)}
-        </T>
-        <Box className="grid grid-cols-3 gap-2 text-center">
-          <Box className="flex flex-col items-center">
-            <Box className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-2 shadow-2xs text-slate-700">
-              <Camera className="w-4 h-4" />
-            </Box>
-            <T className="text-xs font-bold text-slate-800 mb-0.5">{t('step1Title', lang)}</T>
-            <T className="text-[11px] text-slate-500 leading-tight">{t('step1Desc', lang)}</T>
-          </Box>
-          <Box className="flex flex-col items-center">
-            <Box className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-2 shadow-2xs text-slate-700">
-              <Sparkles className="w-4 h-4" />
-            </Box>
-            <T className="text-xs font-bold text-slate-800 mb-0.5">{t('step2Title', lang)}</T>
-            <T className="text-[11px] text-slate-500 leading-tight">{t('step2Desc', lang)}</T>
-          </Box>
-          <Box className="flex flex-col items-center">
-            <Box className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-2 shadow-2xs text-slate-700">
-              <ShieldCheck className="w-4 h-4" />
-            </Box>
-            <T className="text-xs font-bold text-slate-800 mb-0.5">{t('step3Title', lang)}</T>
-            <T className="text-[11px] text-slate-500 leading-tight">{t('step3Desc', lang)}</T>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+          <View style={styles.howRow}>
+            <View style={styles.howIconBox}>
+              <ShieldCheck size={16} color="#0f172a" />
+            </View>
+            <View style={styles.howTextWrap}>
+              <Text style={styles.howTitle}>{t('step3Title', lang)}</Text>
+              <Text style={styles.howDesc}>{t('step3Desc', lang)}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 16, paddingBottom: 32, gap: 20 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fdBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fdBadgeText: { color: '#ffffff', fontWeight: '800', fontSize: 12 },
+  brandTitle: { fontSize: 14, fontWeight: '800', color: '#0f172a', lineHeight: 16 },
+  brandSub: { fontSize: 10, fontWeight: '600', color: '#94a3b8', marginTop: 2 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    gap: 16,
+  },
+  heroHeadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  heroTitle: { fontSize: 24, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
+  welcomeBack: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 },
+  heroSub: { fontSize: 12, color: '#64748b', lineHeight: 18 },
+  ctaGap: { gap: 10, paddingTop: 4 },
+  primaryCta: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryCtaText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  secondaryCta: {
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  secondaryCtaText: { color: '#0f172a', fontWeight: '700', fontSize: 14 },
+  howCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    gap: 16,
+  },
+  howHeading: {
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    color: '#0f172a',
+  },
+  howSteps: { gap: 14 },
+  howRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  howIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  howTextWrap: { flex: 1 },
+  howTitle: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  howDesc: { fontSize: 11, color: '#64748b', lineHeight: 16, marginTop: 2 },
+});

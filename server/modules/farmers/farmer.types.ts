@@ -15,8 +15,6 @@ export interface FarmerProfile {
   landSize?: string;
   crops?: string[];
   totalScans?: number;
-  totalListings?: number;
-  verified?: boolean;
   createdAt: string;
   updatedAt?: string;
 }

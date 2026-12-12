@@ -1,19 +1,14 @@
-# Fasal Dost (فصل دوست) — Guardian of Your Harvest
+# FasalDost (فصل دوست) — AI Crop Disease Diagnostics
 
-Fasal Dost is an intelligent crop disease diagnosis and agricultural marketplace web application designed specifically for Pakistani farmers.
+FasalDost is a cross-platform agricultural diagnostics application for detecting crop diseases from leaf photos with multilingual AI guidance and studio voice narration.
 
-## Features
+## Architecture Overview
 
-- **Instant AI Disease Detection**: Capture or upload crop leaf photos to detect diseases (Yellow Rust, Bacterial Blight, Early Blight, Leaf Curl Virus, etc.) with Pakistani agronomist precision.
-- **Urdu & English Bilingual Interface**: Complete RTL support for Urdu and LTR for English with instant language toggling.
-- **Urdu Voice Reader (🔊)**: Reads full diagnosis, severity, urgency, and step-by-step treatment in Urdu for illiterate farmers.
-- **Kisan Market (کسان بازار)**: Farmers can list produce with photos, quantity (Maund, KG, Ton), price in PKR, quality grading, and direct WhatsApp / call connection with buyers.
-- **Farmer Profile Management**: 3-step profile covering personal information, location (Division, District, Tehsil), and land size & main crops.
-- **Offline-First Scan History**: Keeps local scan records with full offline retrieval, duplicate prevention, and shareable reports.
-- **Daily Scan Quota**: Built-in 10 scans/day quota tracker to prevent API abuse.
-
-## Tech Stack
-
-- **Frontend**: React 19, TypeScript, Tailwind CSS
-- **Bundler & Dev Server**: Vite (running on port 3000)
-- **AI Diagnostics**: Google Generative AI integration with fallback expert agronomy model
+- **Android & iOS Mobile**: React Native + Expo (`mobile/`)
+- **Web Application**: React 19 + TypeScript + Tailwind CSS + Vite (`src/`)
+- **Backend**: TypeScript + NestJS (`server/nest/`, `server/app.ts`, `server.ts`)
+- **Primary Database**: PostgreSQL via Drizzle ORM (`src/db/`)
+- **Cache & Background Jobs**: Redis (`ioredis` with in-memory fallback in `server/core/redis.ts` & `server/core/queue.ts`)
+- **Image / Object Storage**: S3-compatible object storage (`@aws-sdk/client-s3` with local fallback in `server/modules/storage/storage.service.ts`)
+- **AI Orchestration**: Independent AI service layer (`server/ai/`) supporting external AI service delegation and multi-provider routing
+- **Image Diagnosis**: Specialized vision models + multi-stage validated diagnostic pipeline (`server/ai/pipeline/diagnostic-pipeline.ts`)

@@ -1,11 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// src/screens/ResultScreen.tsx
-// Displays AI disease diagnosis result with English audio reader and share (Professional White)
+// mobile/screens/ResultScreen.tsx
+// Displays AI disease diagnosis result with multi-language TTS & share
+// Clean Monochrome Black & White UI (Identical to src/screens/ResultScreen.tsx)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useRef } from 'react';
-import { NativeAudio, copyText, shareText, nativeSpeak, nativeSpeakStop } from '../utils/native';
-import { Box, Btn, Img, T } from '../ui/web';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  Share,
+  ActivityIndicator,
+} from 'react-native';
+import { Audio } from 'expo-av';
+import * as Speech from 'expo-speech';
 import {
   ArrowLeft,
   Activity,
@@ -14,66 +25,50 @@ import {
   Share2,
   CheckCircle2,
   Leaf,
-  Sparkles,
   ShieldCheck,
   Bug,
   Search,
   Pill,
   AlertTriangle,
   RefreshCw,
-  Loader2,
-} from '../ui/icons';
+} from 'lucide-react-native';
 import { Language, t } from '../utils/i18n';
-import { getImage, saveToHistory, DetectionResult, DiseaseInfo } from '../utils/store';
-import { apiClient } from '../shared/apiClient';
+import { getImage, DetectionResult, DiseaseInfo } from '../utils/store';
+import { mobileApi } from '../utils/api';
 
-interface ResultScreenProps {
-  lang: Language;
-  result: DetectionResult;
-  cropName: string;
-  fromHistory?: boolean;
-  onNavigate: (screen: string, params?: any) => void;
-  onBack: () => void;
-}
-
-export const ResultScreen: React.FC<ResultScreenProps> = ({
+export function ResultScreen({
   lang,
   result = {},
   cropName = '',
   fromHistory = false,
   onNavigate,
   onBack,
-}) => {
-  const { uri: imageUri } = getImage();
+}: {
+  lang: Language;
+  result?: DetectionResult;
+  cropName?: string;
+  fromHistory?: boolean;
+  onNavigate: (screen: string, params?: any) => void;
+  onBack: () => void;
+}) {
+  const { uri: storedUri } = getImage();
+  const imageUri = fromHistory ? null : storedUri;
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [shareToast, setShareToast] = useState(false);
-  const savedRef = useRef(false);
-  const audioPlayerRef = useRef<NativeAudio | null>(null);
-  const audioCacheRef = useRef<Map<string, string>>(new Map());
+  const soundRef = useRef<Audio.Sound | null>(null);
+  const audioCacheRef = useRef<Map<string, { base64: string; mimeType: string }>>(new Map());
 
-  // Auto-save to history on mount
-  useEffect(() => {
-    if (savedRef.current) return;
-    savedRef.current = true;
-    if (fromHistory) return;
-
-    if (result && Object.keys(result).length > 0) {
-      saveToHistory({ imageUri, cropName, result }).catch((e) =>
-        console.warn('ResultScreen auto-save error:', e)
-      );
-    }
-  }, []);
-
-  // Stop audio on unmount
   useEffect(() => {
     return () => {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-        audioPlayerRef.current = null;
+      if (soundRef.current) {
+        soundRef.current.stopAsync().catch(() => {});
+        soundRef.current.unloadAsync().catch(() => {});
+        soundRef.current = null;
       }
-      nativeSpeakStop();
+      Speech.stop();
     };
   }, []);
 
@@ -81,26 +76,48 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const currentDisease: DiseaseInfo | null =
     diseases.length > 0 ? diseases[Math.min(activeIndex, diseases.length - 1)] : null;
 
-  const severityBadgeClass = (sev?: string) => {
+  const severityBadgeStyles = (sev?: string) => {
     const s = sev?.toLowerCase();
-    if (s === 'high') return 'bg-rose-50 text-rose-700 border-rose-200';
-    if (s === 'medium') return 'bg-amber-50 text-amber-700 border-amber-200';
-    return 'bg-slate-100 text-slate-800 border-slate-200';
+    if (s === 'high' || s === 'critical') {
+      return {
+        box: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+        text: { color: '#ffffff' },
+      };
+    }
+    if (s === 'medium') {
+      return {
+        box: { backgroundColor: '#e2e8f0', borderColor: '#cbd5e1' },
+        text: { color: '#0f172a' },
+      };
+    }
+    return {
+      box: { backgroundColor: '#ffffff', borderColor: '#cbd5e1' },
+      text: { color: '#0f172a' },
+    };
   };
 
   const buildShareText = () => {
     const d = currentDisease;
     if (!d) {
       return lang === 'ur'
-        ? `فصل دوست: فصل مکمل صحت مند اور بیماریوں سے پاک ہے۔`
-        : `FasalDost: Crop is healthy and free of disease.`;
+        ? 'فصل دوست: فصل مکمل صحت مند اور بیماریوں سے پاک ہے۔'
+        : 'FasalDost: Crop is healthy and free of disease.';
     }
 
-    const diseaseName = (lang !== 'en' && d.disease_name_localized) || (lang === 'ur' && d.disease_name_ur) || d.disease_name_en;
-    const treatments = (lang !== 'en' && d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-    const prevention = (lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en;
+    const diseaseName =
+      (lang !== 'en' && d.disease_name_localized) ||
+      (lang === 'ur' && d.disease_name_ur) ||
+      d.disease_name_en;
+    const treatments =
+      lang !== 'en' && d.treatment_localized && d.treatment_localized.length > 0
+        ? d.treatment_localized
+        : d.treatment_en || [];
+    const prevention =
+      (lang !== 'en' && result.prevention_localized) ||
+      (lang === 'ur' && result.prevention_ur) ||
+      result.prevention_en;
 
-    const lines = [
+    return [
       `FasalDost — ${t('diagnosis', lang)}`,
       '',
       `${t('disease', lang)}: ${diseaseName}`,
@@ -112,23 +129,28 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       `${t('prevention', lang)}: ${prevention || 'Follow crop rotation and hygiene.'}`,
       '',
       '— Generated via FasalDost Agritech',
-    ];
-    return lines.join('\n');
+    ].join('\n');
   };
 
   const handleShare = async () => {
-    const text = buildShareText();
-    if (await shareText('FasalDost Diagnosis', text)) return;
-    if (await copyText(text)) {
-      setShareToast(true);
-      setTimeout(() => setShareToast(false), 2500);
-    } else {
-      alert(text);
+    const message = buildShareText();
+    try {
+      await Share.share({
+        title: 'FasalDost Diagnosis',
+        message,
+      });
+    } catch {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+          await navigator.clipboard.writeText(message);
+          setShareToast(true);
+          setTimeout(() => setShareToast(false), 2500);
+        }
+      } catch {}
     }
   };
 
   const buildSpokenText = (targetLang: Language): string => {
-    // Rejection / Non-Plant / Blurry
     if (result.rejection_code && result.rejection_code !== 'NONE') {
       const reason =
         (targetLang !== 'en' && result.rejection_reason_localized) ||
@@ -146,13 +168,11 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           return `Imagen no válida: ${reason}. Por favor tome una foto clara del cultivo.`;
         case 'ar':
           return `الصورة غير واضحة أو غير نباتية. ${reason}. يرجى التقاط صورة واضحة لورقة النبات.`;
-        case 'en':
         default:
           return `Image rejected: ${reason}. Please capture a sharp and clear photograph of a crop leaf.`;
       }
     }
 
-    // Healthy crop
     if (result.is_healthy) {
       const crop =
         (targetLang !== 'en' && result.crop_detected_localized) ||
@@ -177,7 +197,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           return `Su cultivo ${crop ? `(${crop}) ` : ''}está completamente sano. No se detectó ninguna plaga ni enfermedad. ${prev ? `Prevención: ${prev}.` : ''}`;
         case 'ar':
           return `محصولك ${crop ? `(${crop}) ` : ''}سليم تمامًا وصحي. لم يتم اكتشاف أي أمراض أو آفات. ${prev ? `الإرشادات الوقائية: ${prev}.` : ''}`;
-        case 'en':
         default:
           return `Your crop ${crop ? `(${crop}) ` : ''}is completely healthy. No disease or pest damage detected. ${prev ? `Prevention: ${prev}.` : ''}`;
       }
@@ -185,20 +204,38 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
     const d = currentDisease;
     if (!d) return '';
-
     const severityText = t(d.severity || 'low', targetLang);
 
     if (targetLang === 'ur') {
-      const crop = (result.crop_detected_ur && result.crop_detected_ur.trim()) || (result.crop_detected_localized && result.crop_detected_localized.trim()) || result.crop_detected_en || cropName || '';
-      const diseaseName = (d.disease_name_ur && d.disease_name_ur.trim()) || (d.disease_name_localized && d.disease_name_localized.trim()) || d.disease_name_en;
-      const desc = (d.description_ur && d.description_ur.trim()) || (d.description_localized && d.description_localized.trim()) || d.description_en || '';
-      const symptoms = (d.symptoms_ur && d.symptoms_ur.length > 0) ? d.symptoms_ur : (d.symptoms_localized && d.symptoms_localized.length > 0) ? d.symptoms_localized : (d.symptoms_en || []);
-      const treatments = (d.treatment_ur && d.treatment_ur.length > 0) ? d.treatment_ur : (d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-      const urgency = (d.urgency_ur && d.urgency_ur.trim()) || (d.urgency_localized && d.urgency_localized.trim()) || d.urgency_en || '';
-      const prevention = (result.prevention_ur && result.prevention_ur.trim()) || (result.prevention_localized && result.prevention_localized.trim()) || result.prevention_en || '';
-
+      const crop =
+        result.crop_detected_ur?.trim() ||
+        result.crop_detected_localized?.trim() ||
+        result.crop_detected_en ||
+        cropName ||
+        'پودا';
+      const diseaseName =
+        d.disease_name_ur?.trim() || d.disease_name_localized?.trim() || d.disease_name_en;
+      const desc = d.description_ur?.trim() || d.description_localized?.trim() || d.description_en || '';
+      const symptoms =
+        d.symptoms_ur?.length
+          ? d.symptoms_ur
+          : d.symptoms_localized?.length
+          ? d.symptoms_localized
+          : d.symptoms_en || [];
+      const treatments =
+        d.treatment_ur?.length
+          ? d.treatment_ur
+          : d.treatment_localized?.length
+          ? d.treatment_localized
+          : d.treatment_en || [];
+      const urgency = d.urgency_ur?.trim() || d.urgency_localized?.trim() || d.urgency_en || '';
+      const prevention =
+        result.prevention_ur?.trim() ||
+        result.prevention_localized?.trim() ||
+        result.prevention_en ||
+        '';
       const parts = [
-        `فصل: ${crop || 'پودا'}۔`,
+        `فصل: ${crop}۔`,
         `تشخیص شدہ بیماری: ${diseaseName}۔`,
         `خطرے کی شدت: ${severityText}۔`,
       ];
@@ -210,102 +247,15 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       return parts.join(' ');
     }
 
-    if (targetLang === 'zh') {
-      const crop = result.crop_detected_localized || result.crop_detected_en || cropName || '';
-      const diseaseName = d.disease_name_localized || d.disease_name_en;
-      const desc = d.description_localized || d.description_en || '';
-      const symptoms = (d.symptoms_localized && d.symptoms_localized.length > 0) ? d.symptoms_localized : (d.symptoms_en || []);
-      const treatments = (d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-      const urgency = d.urgency_localized || d.urgency_en || '';
-      const prevention = result.prevention_localized || result.prevention_en || '';
-
-      const parts = [
-        `作物：${crop}。`,
-        `诊断结果：${diseaseName}。`,
-        `严重程度：${severityText}。`,
-      ];
-      if (desc) parts.push(`病情评估：${desc}。`);
-      if (symptoms.length > 0) parts.push(`观察症状：${symptoms.join('，')}。`);
-      if (treatments.length > 0) parts.push(`推荐防治方案：${treatments.join('；')}。`);
-      if (urgency) parts.push(`处理时效：${urgency}。`);
-      if (prevention) parts.push(`预防措施：${prevention}。`);
-      return parts.join(' ');
-    }
-
-    if (targetLang === 'hi') {
-      const crop = result.crop_detected_localized || result.crop_detected_en || cropName || '';
-      const diseaseName = d.disease_name_localized || d.disease_name_en;
-      const desc = d.description_localized || d.description_en || '';
-      const symptoms = (d.symptoms_localized && d.symptoms_localized.length > 0) ? d.symptoms_localized : (d.symptoms_en || []);
-      const treatments = (d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-      const urgency = d.urgency_localized || d.urgency_en || '';
-      const prevention = result.prevention_localized || result.prevention_en || '';
-
-      const parts = [
-        `फसल: ${crop}।`,
-        `रोग निदान: ${diseaseName}।`,
-        `गंभीरता: ${severityText}।`,
-      ];
-      if (desc) parts.push(`मूल्यांकन: ${desc}।`);
-      if (symptoms.length > 0) parts.push(`लक्षण: ${symptoms.join('। ')}।`);
-      if (treatments.length > 0) parts.push(`अनुशंसित उपचार: ${treatments.join('। ')}।`);
-      if (urgency) parts.push(`समय सीमा: ${urgency}।`);
-      if (prevention) parts.push(`रोकथाम सलाह: ${prevention}।`);
-      return parts.join(' ');
-    }
-
-    if (targetLang === 'es') {
-      const crop = result.crop_detected_localized || result.crop_detected_en || cropName || '';
-      const diseaseName = d.disease_name_localized || d.disease_name_en;
-      const desc = d.description_localized || d.description_en || '';
-      const symptoms = (d.symptoms_localized && d.symptoms_localized.length > 0) ? d.symptoms_localized : (d.symptoms_en || []);
-      const treatments = (d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-      const urgency = d.urgency_localized || d.urgency_en || '';
-      const prevention = result.prevention_localized || result.prevention_en || '';
-
-      const parts = [
-        `Cultivo: ${crop}.`,
-        `Diagnóstico: ${diseaseName}.`,
-        `Nivel de riesgo: ${severityText}.`,
-      ];
-      if (desc) parts.push(`Evaluación: ${desc}`);
-      if (symptoms.length > 0) parts.push(`Síntomas: ${symptoms.join(', ')}.`);
-      if (treatments.length > 0) parts.push(`Tratamiento recomendado: ${treatments.join('. ')}.`);
-      if (urgency) parts.push(`Plazo de acción: ${urgency}.`);
-      if (prevention) parts.push(`Prevención: ${prevention}.`);
-      return parts.join(' ');
-    }
-
-    if (targetLang === 'ar') {
-      const crop = result.crop_detected_localized || result.crop_detected_en || cropName || '';
-      const diseaseName = d.disease_name_localized || d.disease_name_en;
-      const desc = d.description_localized || d.description_en || '';
-      const symptoms = (d.symptoms_localized && d.symptoms_localized.length > 0) ? d.symptoms_localized : (d.symptoms_en || []);
-      const treatments = (d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-      const urgency = d.urgency_localized || d.urgency_en || '';
-      const prevention = result.prevention_localized || result.prevention_en || '';
-
-      const parts = [
-        `المحصول: ${crop}.`,
-        `التشخيص: ${diseaseName}.`,
-        `مستوى الخطورة: ${severityText}.`,
-      ];
-      if (desc) parts.push(`التقييم: ${desc}`);
-      if (symptoms.length > 0) parts.push(`الأعراض: ${symptoms.join('، ')}.`);
-      if (treatments.length > 0) parts.push(`خطة العلاج: ${treatments.join('، ')}.`);
-      if (urgency) parts.push(`الجدول الزمني: ${urgency}.`);
-      if (prevention) parts.push(`الوقاية: ${prevention}.`);
-      return parts.join(' ');
-    }
-
-    // Default English
-    const crop = result.crop_detected_en || cropName || 'Plant';
-    const diseaseName = d.disease_name_en;
-    const desc = d.description_en || '';
-    const symptoms = d.symptoms_en || [];
-    const treatments = d.treatment_en || [];
-    const urgency = d.urgency_en || '';
-    const prevention = result.prevention_en || '';
+    const crop = result.crop_detected_localized || result.crop_detected_en || cropName || 'Plant';
+    const diseaseName = d.disease_name_localized || d.disease_name_en;
+    const desc = d.description_localized || d.description_en || '';
+    const symptoms =
+      d.symptoms_localized?.length ? d.symptoms_localized : d.symptoms_en || [];
+    const treatments =
+      d.treatment_localized?.length ? d.treatment_localized : d.treatment_en || [];
+    const urgency = d.urgency_localized || d.urgency_en || '';
+    const prevention = result.prevention_localized || result.prevention_en || '';
 
     const parts = [
       `Crop: ${crop}.`,
@@ -320,401 +270,730 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     return parts.join(' ');
   };
 
-  const handleSpeak = async () => {
-    // If currently playing, stop immediately
-    if (isSpeaking) {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-        audioPlayerRef.current = null;
+  const playBase64Audio = async (base64: string, mimeType: string) => {
+    if (soundRef.current) {
+      await soundRef.current.stopAsync().catch(() => {});
+      await soundRef.current.unloadAsync().catch(() => {});
+    }
+    const sound = new Audio.Sound();
+    await sound.loadAsync({ uri: `data:${mimeType};base64,${base64}` });
+    soundRef.current = sound;
+    sound.setOnPlaybackStatusUpdate((status) => {
+      if (status.isLoaded && status.didJustFinish) {
+        setIsSpeaking(false);
       }
-      nativeSpeakStop();
+    });
+    setIsSpeaking(true);
+    await sound.playAsync();
+  };
+
+  const handleSpeak = async () => {
+    if (isSpeaking) {
+      if (soundRef.current) {
+        await soundRef.current.stopAsync().catch(() => {});
+        await soundRef.current.unloadAsync().catch(() => {});
+        soundRef.current = null;
+      }
+      Speech.stop();
       setIsSpeaking(false);
       return;
     }
 
     if (isLoadingAudio) return;
-
     const text = buildSpokenText(lang);
-    if (!text || !text.trim()) return;
+    if (!text.trim()) return;
 
     const cacheKey = `${lang}_${result.scanCode || result.crop_detected_en || cropName}_${activeIndex}`;
-    const cachedAudio = audioCacheRef.current.get(cacheKey);
-
-    if (cachedAudio) {
+    const cached = audioCacheRef.current.get(cacheKey);
+    if (cached) {
       try {
-        if (audioPlayerRef.current) {
-          audioPlayerRef.current.pause();
-        }
-        const audio = new NativeAudio(`data:audio/wav;base64,${cachedAudio}`);
-        audioPlayerRef.current = audio;
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => setIsSpeaking(false);
-        setIsSpeaking(true);
-        await audio.play();
+        await playBase64Audio(cached.base64, cached.mimeType);
         return;
-      } catch (err) {
-        console.warn('[ResultScreen] Cached audio play error, regenerating:', err);
-      }
+      } catch {}
     }
 
-    // Primary Choice: Google Studio High-Definition Human-Like Audio Synthesis
     setIsLoadingAudio(true);
     try {
-      const audioRes = await apiClient.diagnostics.synthesizeSpeech(text, lang);
-      if (audioRes && audioRes.audioBase64) {
-        audioCacheRef.current.set(cacheKey, audioRes.audioBase64);
-        if (audioPlayerRef.current) {
-          audioPlayerRef.current.pause();
-        }
-        const audio = new NativeAudio(`data:${audioRes.mimeType || 'audio/wav'};base64,${audioRes.audioBase64}`);
-        audioPlayerRef.current = audio;
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => setIsSpeaking(false);
-        setIsSpeaking(true);
-        await audio.play();
+      const audioRes = await mobileApi.diagnostics.synthesizeSpeech(text, lang);
+      if (audioRes?.audioBase64) {
+        const mimeType = audioRes.mimeType || 'audio/wav';
+        audioCacheRef.current.set(cacheKey, { base64: audioRes.audioBase64, mimeType });
+        await playBase64Audio(audioRes.audioBase64, mimeType);
         setIsLoadingAudio(false);
         return;
       }
-    } catch (apiErr) {
-      console.warn('[ResultScreen] Google Studio TTS error, falling back to Web Speech:', apiErr);
-    } finally {
+    } catch {} finally {
       setIsLoadingAudio(false);
     }
 
-    // Secondary Choice: on-device speech engine
+    const speechLangMap: Record<Language, string> = {
+      en: 'en-US',
+      ur: 'ur-PK',
+      zh: 'zh-CN',
+      hi: 'hi-IN',
+      es: 'es-ES',
+      ar: 'ar-SA',
+    };
     setIsSpeaking(true);
-    nativeSpeak(text, lang, () => setIsSpeaking(false));
+    Speech.speak(text, {
+      language: speechLangMap[lang] || 'en-US',
+      rate: lang === 'ur' || lang === 'ar' ? 0.88 : 0.95,
+      onDone: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
   };
 
+  const displayedCrop =
+    (lang !== 'en' && result.crop_detected_localized) ||
+    (lang === 'ur' && result.crop_detected_ur) ||
+    result.crop_detected_en ||
+    cropName ||
+    '';
+
+  const displayedPrevention =
+    (lang !== 'en' && result.prevention_localized) ||
+    (lang === 'ur' && result.prevention_ur) ||
+    result.prevention_en;
+
+  const displayedSymptoms =
+    currentDisease &&
+    ((lang !== 'en' &&
+      currentDisease.symptoms_localized &&
+      currentDisease.symptoms_localized.length > 0
+      ? currentDisease.symptoms_localized
+      : currentDisease.symptoms_en) ||
+      []);
+
+  const displayedTreatments =
+    currentDisease &&
+    ((lang !== 'en' &&
+      currentDisease.treatment_localized &&
+      currentDisease.treatment_localized.length > 0
+      ? currentDisease.treatment_localized
+      : currentDisease.treatment_en) ||
+      []);
+
+  const sevStyle = currentDisease ? severityBadgeStyles(currentDisease.severity) : null;
+
   return (
-    <Box className="flex flex-col min-h-full pb-10">
-      {/* Header */}
-      <Box className="flex items-center justify-between py-2 mb-3 border-b border-slate-100 pb-3">
-        <Btn
-          onClick={onBack}
-          className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
-        </Btn>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Header matching Web */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.headerBtn} onPress={onBack}>
+          <ArrowLeft size={16} color="#334155" />
+        </TouchableOpacity>
 
-        <T className="text-base font-bold text-slate-900 inline-flex items-center gap-1.5">
-          <Activity className="w-4 h-4 text-slate-800" />
-          <T>{t('diagnosis', lang)}</T>
-        </T>
+        <View style={styles.headerCenter}>
+          <Activity size={16} color="#1e293b" />
+          <Text style={styles.headerTitle}>{t('diagnosis', lang)}</Text>
+        </View>
 
-        {/* Action icons: Audio reader + Share */}
-        <Box className="flex items-center gap-2">
-          {/* Audio Reader button */}
-          <Btn
-            onClick={handleSpeak}
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={[
+              styles.headerBtn,
+              isLoadingAudio && styles.headerBtnLoading,
+              isSpeaking && styles.headerBtnSpeaking,
+            ]}
+            onPress={handleSpeak}
             disabled={isLoadingAudio}
-            title={
-              isLoadingAudio
-                ? (lang === 'ur' ? 'آواز تیار ہو رہی ہے...' : 'Generating audio narration...')
-                : isSpeaking
-                ? (lang === 'ur' ? 'آواز بند کریں' : 'Stop voice reading')
-                : lang === 'ur'
-                ? 'اردو آواز میں سنیں'
-                : lang === 'zh'
-                ? '语音播报'
-                : lang === 'hi'
-                ? 'बोलकर सुनें'
-                : lang === 'es'
-                ? 'Escuchar en voz alta'
-                : lang === 'ar'
-                ? 'استمع صوتياً'
-                : 'Listen to Diagnosis'
-            }
-            className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-95 shadow-2xs cursor-pointer ${
-              isLoadingAudio
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                : isSpeaking
-                ? 'bg-slate-900 text-white border-slate-900 animate-pulse ring-2 ring-emerald-500/30'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
           >
             {isLoadingAudio ? (
-              <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+              <ActivityIndicator size="small" color="#1e293b" />
             ) : isSpeaking ? (
-              <Square className="w-4 h-4" />
+              <Square size={14} color="#ffffff" />
             ) : (
-              <Volume2 className="w-4 h-4" />
+              <Volume2 size={16} color="#334155" />
             )}
-          </Btn>
+          </TouchableOpacity>
 
-          {/* Share button */}
-          <Btn
-            onClick={handleShare}
-            title="Share Result"
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95 shadow-2xs"
-          >
-            <Share2 className="w-4 h-4" />
-          </Btn>
-        </Box>
-      </Box>
+          <TouchableOpacity style={styles.headerBtn} onPress={handleShare}>
+            <Share2 size={16} color="#334155" />
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {/* Share Toast */}
       {shareToast && (
-        <Box className="mb-3 p-2.5 rounded-xl bg-slate-900 text-white text-center text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 w-full">
-          <CheckCircle2 className="w-4 h-4 text-white" />
-          <T>Diagnosis copied to clipboard</T>
-        </Box>
+        <View style={styles.shareToast}>
+          <CheckCircle2 size={16} color="#ffffff" />
+          <Text style={styles.shareToastText}>Diagnosis copied to clipboard</Text>
+        </View>
       )}
 
       {/* Crop Thumbnail */}
       {imageUri ? (
-        <Box className="rounded-2xl overflow-hidden mb-3 border border-slate-200 shadow-xs max-h-56 bg-slate-100">
-          <Img
-            src={imageUri}
-            alt="Scanned Crop"
-            className="w-full h-full object-cover"
-          />
-        </Box>
+        <View style={styles.imageBox}>
+          <Image source={{ uri: imageUri }} style={styles.cropImage} />
+        </View>
       ) : (
-        <Box className="h-24 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
-          <Leaf className="w-8 h-8" />
-        </Box>
+        <View style={styles.imagePlaceholder}>
+          <Leaf size={32} color="#94a3b8" />
+        </View>
       )}
 
-      {/* Rejection / Non-Plant / Unclear Image Card */}
+      {/* Case 1: Rejection */}
       {result.rejection_code && result.rejection_code !== 'NONE' ? (
-        <Box className="p-6 rounded-3xl border border-rose-300 bg-rose-50 text-center mb-4 shadow-sm space-y-4">
-          <Box className="w-14 h-14 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center mx-auto text-rose-600">
-            <AlertTriangle className="w-7 h-7" />
-          </Box>
-          <Box>
-            <T className="text-lg font-black text-rose-900 mb-1">
-              {result.rejection_code === 'NON_PLANT_IMAGE'
-                ? (lang === 'ur' ? 'تصویر پودے یا فصل کی نہیں ہے' : lang === 'zh' ? '检测到非植物图片' : lang === 'hi' ? 'गैर-पौधे की छवि पाई गई' : lang === 'es' ? 'Imagen no vegetal detectada' : lang === 'ar' ? 'تم اكتشاف صورة غير نباتية' : 'Non-Plant Image Detected')
-                : (lang === 'ur' ? 'تصویر واضح نہیں ہے' : lang === 'zh' ? '图片不清晰' : lang === 'hi' ? 'छवि स्पष्ट नहीं है' : lang === 'es' ? 'La imagen no es clara' : lang === 'ar' ? 'الصورة غير واضحة' : 'Image Is Not Clear')}
-            </T>
-            <T className="text-xs font-semibold text-rose-800 leading-relaxed max-w-sm mx-auto">
-              {(lang !== 'en' && result.rejection_reason_localized) ||
-               (lang === 'ur' && result.rejection_reason_ur) ||
-               result.rejection_reason_en ||
-               'Please choose a correct image of the crop leaf.'}
-            </T>
-          </Box>
-          <Btn
-            onClick={() => onNavigate('Scan')}
-            className="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-xs transition active:scale-98 cursor-pointer flex items-center justify-center gap-2"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <T>{lang === 'ur' ? 'نئی صاف تصویر اسکین کریں' : lang === 'zh' ? '重新拍摄清晰照片' : lang === 'hi' ? 'नई स्पष्ट तस्वीर लें' : lang === 'es' ? 'Tomar nueva foto clara' : lang === 'ar' ? 'التقاط صورة واضحة جديدة' : 'Take or Select New Photo'}</T>
-          </Btn>
-        </Box>
-      ) : result.is_healthy ? (
-        <Box className="p-5 rounded-2xl border border-emerald-200 bg-emerald-50 text-center mb-4 shadow-2xs space-y-3">
-          <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-          <Box>
-            <Box className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200 mb-1.5">
-              {(lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en || cropName || 'Crop Specimen'}
-            </Box>
-            <T className="text-xl font-extrabold text-emerald-950">
-              {t('healthy', lang)}
-            </T>
-            <T className="text-xs text-emerald-800 mt-1 max-w-md mx-auto leading-relaxed">
-              {lang === 'ur'
-                ? 'اس پتے پر فنگس، بیکٹیریا، وائرس یا کیڑوں کے کوئی مضر اثرات نہیں پائے گئے۔ پودے کے خلیات اور رنگت مکمل صحت مند ہے۔'
+        <View style={styles.rejectionCard}>
+          <View style={styles.rejectionIconBox}>
+            <AlertTriangle size={28} color="#0f172a" />
+          </View>
+          <Text style={styles.rejectionTitle}>
+            {result.rejection_code === 'NON_PLANT_IMAGE'
+              ? lang === 'ur'
+                ? 'تصویر پودے یا فصل کی نہیں ہے'
                 : lang === 'zh'
-                ? '该作物叶片组织完好，叶绿素分布均匀，未检测到真菌、细菌、病毒或害虫侵害。'
+                ? '检测到非植物图片'
                 : lang === 'hi'
-                ? 'इस फसल की पत्ती पर कोई फंगल, बैक्टीरियल, वायरल या कीट क्षति नहीं पाई गई है। पत्ती के ऊतक पूरी तरह स्वस्थ हैं।'
+                ? 'गैर-पौधे की छवि पाई गई'
                 : lang === 'es'
-                ? 'No se detectaron daños por hongos, bacterias, virus o plagas en este follaje. El espécimen muestra tejido foliar sano.'
+                ? 'Imagen no vegetal detectada'
                 : lang === 'ar'
-                ? 'لم يتم اكتشاف أي أضرار فطرية أو بكتيرية أو فيروسية أو حشرية على هذه الأوراق. العينة تُظهر أنسجة نباتية سليمة تمامًا.'
-                : 'No active fungal, bacterial, viral, or insect damage identified on this foliage. The specimen exhibits intact leaf tissue and active pigmentation.'}
-            </T>
-          </Box>
+                ? 'تم اكتشاف صورة غير نباتية'
+                : 'Non-Plant Image Detected'
+              : lang === 'ur'
+              ? 'تصویر واضح نہیں ہے'
+              : lang === 'zh'
+              ? '图片不清晰'
+              : lang === 'hi'
+              ? 'छवि स्पष्ट नहीं है'
+              : lang === 'es'
+              ? 'La imagen no es clara'
+              : lang === 'ar'
+              ? 'الصورة غير واضحة'
+              : 'Image Is Not Clear'}
+          </Text>
+          <Text style={styles.rejectionDesc}>
+            {(lang !== 'en' && result.rejection_reason_localized) ||
+              (lang === 'ur' && result.rejection_reason_ur) ||
+              result.rejection_reason_en ||
+              'Please choose a correct image of the crop leaf.'}
+          </Text>
+          <TouchableOpacity
+            style={styles.retakeBtn}
+            onPress={() => onNavigate('Scan')}
+          >
+            <RefreshCw size={16} color="#ffffff" />
+            <Text style={styles.retakeBtnText}>
+              {lang === 'ur'
+                ? 'نئی صاف تصویر اسکین کریں'
+                : lang === 'zh'
+                ? '重新拍摄清晰照片'
+                : lang === 'hi'
+                ? 'नई स्पष्ट तस्वीर लें'
+                : lang === 'es'
+                ? 'Tomar nueva foto clara'
+                : lang === 'ar'
+                ? 'التقاط صورة واضحة جديدة'
+                : 'Take or Select New Photo'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : result.is_healthy ? (
+        /* Case 2: Healthy Crop */
+        <View style={styles.healthyCard}>
+          <CheckCircle2 size={44} color="#0f172a" />
+          {displayedCrop ? (
+            <View style={styles.healthyCropBadge}>
+              <Text style={styles.healthyCropBadgeText}>{displayedCrop}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.healthyTitle}>{t('healthy', lang)}</Text>
+          <Text style={styles.healthyDesc}>
+            {lang === 'ur'
+              ? 'اس پتے پر فنگس، بیکٹیریا، وائرس یا کیڑوں کے کوئی مضر اثرات نہیں پائے گئے۔ پودے کے خلیات اور رنگت مکمل صحت مند ہے۔'
+              : lang === 'zh'
+              ? '该作物叶片组织完好，叶绿素分布均匀，未检测到真菌、细菌、病毒或害虫侵害。'
+              : lang === 'hi'
+              ? 'इस फसल की पत्ती पर कोई फंगल, बैक्टीरियल, वायरल या कीट क्षति नहीं पाई गई है। पत्ती के ऊतक पूरी तरह स्वस्थ हैं।'
+              : lang === 'es'
+              ? 'No se detectaron daños por hongos, bacterias, virus o plagas en este follaje. El espécimen muestra tejido foliar sano.'
+              : lang === 'ar'
+              ? 'لم يتم اكتشاف أي أضرار فطرية أو بكتيرية أو فيروسية أو حشرية على هذه الأوراق. العينة تُظهر أنسجة نباتية سليمة تمامًا.'
+              : 'No active fungal, bacterial, viral, or insect damage identified on this foliage. The specimen exhibits intact leaf tissue and active pigmentation.'}
+          </Text>
 
-          {((lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en) && (
-            <Box className="mt-3 text-left rtl:text-right border-t border-emerald-200/60 pt-3">
-              <T className="text-xs font-bold text-emerald-950 mb-1 inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                <T>{t('prevention', lang)}</T>
-              </T>
-              <T className="text-xs text-emerald-900 leading-relaxed">
-                {(lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en}
-              </T>
-            </Box>
-          )}
-        </Box>
+          {displayedPrevention ? (
+            <View style={styles.healthyPrevBox}>
+              <View style={styles.sectionIconHeading}>
+                <ShieldCheck size={16} color="#1e293b" />
+                <Text style={styles.sectionHeadingText}>{t('prevention', lang)}</Text>
+              </View>
+              <Text style={styles.prevBody}>{displayedPrevention}</Text>
+            </View>
+          ) : null}
+        </View>
       ) : (
+        /* Case 3: Disease Detail */
         <>
-          {/* Multiple disease tabs if multiple co-occurring pathogens identified */}
           {diseases.length > 1 && (
-            <Box className="mb-3">
-              <T className="text-[11px] text-slate-500 block mb-1 font-semibold">
-                {t('multipleDetected', lang)} ({diseases.length} {lang === 'ur' ? 'امراض' : lang === 'zh' ? '种病害' : lang === 'hi' ? 'रोग' : lang === 'es' ? 'patógenos' : lang === 'ar' ? 'أمراض' : 'pathogens'})
-              </T>
-              <Box className="flex gap-2 overflow-x-auto pb-1">
+            <View style={styles.multiSection}>
+              <Text style={styles.multiLabel}>
+                {t('multipleDetected', lang)} ({diseases.length}{' '}
+                {lang === 'ur'
+                  ? 'امراض'
+                  : lang === 'zh'
+                  ? '种病害'
+                  : lang === 'hi'
+                  ? 'रोग'
+                  : lang === 'es'
+                  ? 'patógenos'
+                  : lang === 'ar'
+                  ? 'أمراض'
+                  : 'pathogens'}
+                )
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.multiTabsRow}
+              >
                 {diseases.map((d, i) => {
-                  const tabName = (lang !== 'en' && d.disease_name_localized) || (lang === 'ur' && d.disease_name_ur) || d.disease_name_en.split('(')[0].trim() || `Pathogen ${i + 1}`;
+                  const active = activeIndex === i;
+                  const tabName =
+                    (lang !== 'en' && d.disease_name_localized) ||
+                    (lang === 'ur' && d.disease_name_ur) ||
+                    d.disease_name_en.split('(')[0].trim() ||
+                    `Pathogen ${i + 1}`;
                   return (
-                    <Btn
+                    <TouchableOpacity
                       key={i}
-                      onClick={() => setActiveIndex(i)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border flex items-center gap-1.5 ${
-                        activeIndex === i
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
+                      style={[styles.multiTab, active && styles.multiTabActive]}
+                      onPress={() => setActiveIndex(i)}
                     >
-                      <T>{tabName}</T>
+                      <Text style={[styles.multiTabText, active && styles.textWhite]}>
+                        {tabName}
+                      </Text>
                       {typeof d.confidence === 'number' && d.confidence > 0 && (
-                        <T className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                          activeIndex === i ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                        }`}>
-                          {d.confidence}%
-                        </T>
+                        <View style={[styles.confPill, active && styles.confPillActive]}>
+                          <Text
+                            style={[styles.confPillText, active && styles.textWhite]}
+                          >
+                            {d.confidence}%
+                          </Text>
+                        </View>
                       )}
-                    </Btn>
+                    </TouchableOpacity>
                   );
                 })}
-              </Box>
-            </Box>
+              </ScrollView>
+            </View>
           )}
 
-          {/* Disease Detail Card - Authentic Clinical Pathology */}
           {currentDisease ? (
-            <Box className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs mb-4 space-y-4">
-              {/* Specimen and Disease Title Header */}
-              <Box>
-                <Box className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  {((lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en) && (
-                    <T className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                      {(lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en}
-                    </T>
-                  )}
-                  {typeof currentDisease.confidence === 'number' && currentDisease.confidence > 0 && (
-                    <T className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      {currentDisease.confidence}% {lang === 'ur' ? 'درستگی کا تناسب' : lang === 'zh' ? '诊断置信度' : lang === 'hi' ? 'विश्वसनीयता' : lang === 'es' ? 'Certeza Diagnóstica' : lang === 'ar' ? 'دقة التشخيص' : 'Diagnostic Confidence'}
-                    </T>
-                  )}
-                </Box>
-
-                <Box className="flex items-start justify-between gap-2">
-                  <Box className="flex-1">
-                    <T className="text-base font-extrabold text-slate-900 inline-flex items-center gap-2">
-                      <Bug className="w-4 h-4 text-slate-800 shrink-0" />
-                      <T>
-                        {(lang !== 'en' && currentDisease.disease_name_localized) ||
-                         (lang === 'ur' && currentDisease.disease_name_ur) ||
-                         currentDisease.disease_name_en}
-                      </T>
-                    </T>
-                    {((lang !== 'en' && currentDisease.disease_name_localized) || currentDisease.disease_name_ur) && (
-                      <Box className="text-xs font-semibold text-slate-500 mt-0.5">
-                        {currentDisease.disease_name_en}
-                      </Box>
+            <View style={styles.diseaseCard}>
+              {(displayedCrop ||
+                (typeof currentDisease.confidence === 'number' &&
+                  currentDisease.confidence > 0)) && (
+                <View style={styles.tagsRow}>
+                  {displayedCrop ? (
+                    <View style={styles.cropTag}>
+                      <Text style={styles.cropTagText}>{displayedCrop}</Text>
+                    </View>
+                  ) : null}
+                  {typeof currentDisease.confidence === 'number' &&
+                    currentDisease.confidence > 0 && (
+                      <View style={styles.confTag}>
+                        <Text style={styles.confTagText}>
+                          {currentDisease.confidence}% {t('confidence', lang)}
+                        </Text>
+                      </View>
                     )}
-                  </Box>
-
-                  <T
-                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap border shrink-0 ${severityBadgeClass(
-                      currentDisease.severity
-                    )}`}
-                  >
-                    ● {t(currentDisease.severity || 'low', lang)}
-                  </T>
-                </Box>
-              </Box>
-
-              {/* Clinical Pathology Description */}
-              {((lang !== 'en' && currentDisease.description_localized) || currentDisease.description_en) && (
-                <Box className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed">
-                  <Box className="font-bold text-slate-900 mb-1 text-[11px] uppercase tracking-wide">
-                    {lang === 'ur' ? 'طبی معائنہ' : lang === 'zh' ? '病理评估' : lang === 'hi' ? 'रोग मूल्यांकन' : lang === 'es' ? 'Evaluación Patológica' : lang === 'ar' ? 'التقييم المرضي' : 'Pathological Assessment'}
-                  </Box>
-                  <T>{(lang !== 'en' && currentDisease.description_localized) || currentDisease.description_en}</T>
-                </Box>
+                </View>
               )}
 
-              {/* Observed Foliar Symptoms */}
-              {(((lang !== 'en' && currentDisease.symptoms_localized && currentDisease.symptoms_localized.length > 0) ? currentDisease.symptoms_localized : currentDisease.symptoms_en) || []).length > 0 && (
-                <Box className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                  <T className="text-xs font-bold text-slate-900 mb-2 inline-flex items-center gap-1.5">
-                    <Search className="w-4 h-4 text-slate-800" />
-                    <T>{t('symptoms', lang)}</T>
-                  </T>
-                  <Box className="space-y-1.5 text-xs text-slate-700">
-                    {(((lang !== 'en' && currentDisease.symptoms_localized && currentDisease.symptoms_localized.length > 0) ? currentDisease.symptoms_localized : currentDisease.symptoms_en) || []).map((s, idx) => (
-                      <Box key={idx} className="flex items-start gap-2">
-                        <T className="text-rose-500 font-bold shrink-0 mt-0.5">•</T>
-                        <T>{s}</T>
-                      </Box>
+              <View style={styles.titleSevRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.diseaseTitleRow}>
+                    <Bug size={16} color="#1e293b" />
+                    <Text style={styles.diseaseTitle}>
+                      {(lang !== 'en' && currentDisease.disease_name_localized) ||
+                        (lang === 'ur' && currentDisease.disease_name_ur) ||
+                        currentDisease.disease_name_en}
+                    </Text>
+                  </View>
+                  {((lang !== 'en' && currentDisease.disease_name_localized) ||
+                    currentDisease.disease_name_ur) && (
+                    <Text style={styles.diseaseEnSub}>
+                      {currentDisease.disease_name_en}
+                    </Text>
+                  )}
+                </View>
+
+                {sevStyle && (
+                  <View style={[styles.severityBadge, sevStyle.box]}>
+                    <Text style={[styles.severityBadgeText, sevStyle.text]}>
+                      ● {t(currentDisease.severity || 'low', lang)}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {((lang !== 'en' && currentDisease.description_localized) ||
+                currentDisease.description_en) ? (
+                <View style={styles.softBox}>
+                  <Text style={styles.softBoxHeading}>
+                    {lang === 'ur'
+                      ? 'طبی معائنہ'
+                      : lang === 'zh'
+                      ? '病理评估'
+                      : lang === 'hi'
+                      ? 'रोग मूल्यांकन'
+                      : lang === 'es'
+                      ? 'Evaluación Patológica'
+                      : lang === 'ar'
+                      ? 'التقييم المرضي'
+                      : 'Pathological Assessment'}
+                  </Text>
+                  <Text style={styles.softBoxText}>
+                    {(lang !== 'en' && currentDisease.description_localized) ||
+                      currentDisease.description_en}
+                  </Text>
+                </View>
+              ) : null}
+
+              {displayedSymptoms && displayedSymptoms.length > 0 && (
+                <View style={styles.softBox}>
+                  <View style={styles.sectionIconHeading}>
+                    <Search size={14} color="#1e293b" />
+                    <Text style={styles.sectionHeadingText}>
+                      {t('symptoms', lang)}
+                    </Text>
+                  </View>
+                  <View style={styles.listGap}>
+                    {displayedSymptoms.map((s, idx) => (
+                      <View key={idx} style={styles.bulletItem}>
+                        <Text style={styles.bulletDot}>•</Text>
+                        <Text style={styles.bulletText}>{s}</Text>
+                      </View>
                     ))}
-                  </Box>
-                </Box>
+                  </View>
+                </View>
               )}
 
-              {/* Prescribed Treatments & Dosages */}
-              {(((lang !== 'en' && currentDisease.treatment_localized && currentDisease.treatment_localized.length > 0) ? currentDisease.treatment_localized : currentDisease.treatment_en) || []).length > 0 && (
-                <Box>
-                  <T className="text-xs font-bold text-slate-900 mb-2 inline-flex items-center gap-1.5">
-                    <Pill className="w-4 h-4 text-slate-800" />
-                    <T>{t('treatment', lang)}</T>
-                  </T>
-                  <Box className="space-y-2">
-                    {(((lang !== 'en' && currentDisease.treatment_localized && currentDisease.treatment_localized.length > 0) ? currentDisease.treatment_localized : currentDisease.treatment_en) || []).map((step, idx) => (
-                      <Box key={idx} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <T className="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {idx + 1}
-                        </T>
-                        <T className="text-xs text-slate-800 leading-relaxed font-medium">
-                          {step}
-                        </T>
-                      </Box>
+              {displayedTreatments && displayedTreatments.length > 0 && (
+                <View>
+                  <View style={styles.sectionIconHeading}>
+                    <Pill size={14} color="#1e293b" />
+                    <Text style={styles.sectionHeadingText}>
+                      {t('treatment', lang)}
+                    </Text>
+                  </View>
+                  <View style={styles.treatmentList}>
+                    {displayedTreatments.map((step, idx) => (
+                      <View key={idx} style={styles.treatmentStepCard}>
+                        <View style={styles.stepNumCircle}>
+                          <Text style={styles.stepNumText}>{idx + 1}</Text>
+                        </View>
+                        <Text style={styles.treatmentStepText}>{step}</Text>
+                      </View>
                     ))}
-                  </Box>
-                </Box>
+                  </View>
+                </View>
               )}
 
-              {/* Urgent Action Timeline */}
-              {((lang !== 'en' && currentDisease.urgency_localized) || currentDisease.urgency_en) && (
-                <Box className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-900 font-semibold leading-relaxed flex items-center gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                  <T>{(lang !== 'en' && currentDisease.urgency_localized) || currentDisease.urgency_en}</T>
-                </Box>
-              )}
-            </Box>
+              {((lang !== 'en' && currentDisease.urgency_localized) ||
+                currentDisease.urgency_en) ? (
+                <View style={styles.urgencyBanner}>
+                  <AlertTriangle size={16} color="#ffffff" />
+                  <Text style={styles.urgencyText}>
+                    {(lang !== 'en' && currentDisease.urgency_localized) ||
+                      currentDisease.urgency_en}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           ) : (
-            <Box className="p-6 text-center text-xs text-slate-500">
-              {t('error', lang)}
-            </Box>
+            <Text style={styles.emptyFallback}>{t('error', lang)}</Text>
           )}
 
-          {/* Prevention & Cultural Management Advice */}
-          {((lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en) && (
-            <Box className="p-4 rounded-2xl border border-slate-200 bg-white mb-4 shadow-2xs">
-              <T className="text-xs font-bold text-slate-900 mb-1.5 inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-slate-800" />
-                <T>{t('prevention', lang)}</T>
-              </T>
-              <T className="text-xs text-slate-600 leading-relaxed">
-                {(lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en}
-              </T>
-            </Box>
-          )}
+          {displayedPrevention ? (
+            <View style={styles.preventionCard}>
+              <View style={styles.sectionIconHeading}>
+                <ShieldCheck size={16} color="#1e293b" />
+                <Text style={styles.sectionHeadingText}>
+                  {t('prevention', lang)}
+                </Text>
+              </View>
+              <Text style={styles.prevBody}>{displayedPrevention}</Text>
+            </View>
+          ) : null}
         </>
       )}
 
-      {/* Authentic Model Provenance Footer */}
-      {(result.ai_model || result.ai_provider) && result.rejection_code === 'NONE' && (
-        <Box className="text-center text-[10px] text-slate-400 font-mono mb-2">
-          Diagnostic Evaluation Engine: {result.ai_provider === 'openrouter' ? `OpenRouter (${result.ai_model})` : (result.ai_model || 'Google Gemini Vision')}
-        </Box>
-      )}
-
       {/* Scan Again Button */}
-      <Btn
-        onClick={() => onNavigate('Home')}
-        className="w-full rounded-2xl bg-slate-900 hover:bg-slate-800 text-white p-4 font-extrabold text-base shadow-sm transition active:scale-[0.98] mt-2 inline-flex items-center justify-center gap-2"
+      <TouchableOpacity
+        style={styles.scanAgainBtn}
+        onPress={() => onNavigate('Home')}
+        activeOpacity={0.85}
       >
-        <RefreshCw className="w-4 h-4" />
-        <T>{t('scanAgain', lang)}</T>
-      </Btn>
-    </Box>
+        <RefreshCw size={16} color="#ffffff" />
+        <Text style={styles.scanAgainText}>{t('scanAgain', lang)}</Text>
+      </TouchableOpacity>
+    </ScrollView>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerBtnLoading: { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' },
+  headerBtnSpeaking: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+  headerCenter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shareToast: {
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  shareToastText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  imageBox: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f1f5f9',
+    height: 208,
+  },
+  cropImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  imagePlaceholder: {
+    height: 96,
+    borderRadius: 16,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rejectionCard: {
+    padding: 24,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rejectionIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rejectionTitle: { fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'center' },
+  rejectionDesc: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  retakeBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  retakeBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  healthyCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+    gap: 8,
+  },
+  healthyCropBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#0f172a',
+  },
+  healthyCropBadgeText: { fontSize: 11, fontWeight: '700', color: '#ffffff' },
+  healthyTitle: { fontSize: 20, fontWeight: '800', color: '#0f172a' },
+  healthyDesc: { fontSize: 12, color: '#475569', textAlign: 'center', lineHeight: 18 },
+  healthyPrevBox: {
+    width: '100%',
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+  },
+  multiSection: { gap: 6 },
+  multiLabel: { fontSize: 11, color: '#64748b', fontWeight: '600' },
+  multiTabsRow: { gap: 8, paddingBottom: 4 },
+  multiTab: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  multiTabActive: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+  multiTabText: { fontSize: 12, fontWeight: '600', color: '#475569' },
+  confPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: '#f1f5f9',
+  },
+  confPillActive: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  confPillText: { fontSize: 10, fontWeight: '700', color: '#334155' },
+  textWhite: { color: '#ffffff' },
+  diseaseCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    gap: 14,
+  },
+  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  cropTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  cropTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    color: '#334155',
+  },
+  confTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  confTagText: { fontSize: 10, fontWeight: '700', color: '#1e293b' },
+  titleSevRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  diseaseTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  diseaseTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', flexShrink: 1 },
+  diseaseEnSub: { fontSize: 12, fontWeight: '600', color: '#64748b', marginTop: 2 },
+  severityBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  severityBadgeText: { fontSize: 11, fontWeight: '700' },
+  softBox: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  softBoxHeading: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0f172a',
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  softBoxText: { fontSize: 12, color: '#334155', lineHeight: 18 },
+  sectionIconHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  sectionHeadingText: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  listGap: { gap: 6 },
+  bulletItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  bulletDot: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  bulletText: { fontSize: 12, color: '#334155', flex: 1, lineHeight: 18 },
+  treatmentList: { gap: 8 },
+  treatmentStepCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  stepNumCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  stepNumText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
+  treatmentStepText: { fontSize: 12, color: '#1e293b', fontWeight: '500', flex: 1, lineHeight: 18 },
+  urgencyBanner: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  urgencyText: { fontSize: 12, color: '#ffffff', fontWeight: '600', flex: 1, lineHeight: 18 },
+  emptyFallback: { padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' },
+  preventionCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  prevBody: { fontSize: 12, color: '#475569', lineHeight: 18 },
+  scanAgainBtn: {
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: '#0f172a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  scanAgainText: { fontSize: 14, fontWeight: '800', color: '#ffffff' },
+});

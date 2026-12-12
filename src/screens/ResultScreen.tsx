@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // src/screens/ResultScreen.tsx
-// Displays AI disease diagnosis result with English audio reader and share (Professional White)
+// Displays AI disease diagnosis result with multi-language TTS & share
+// Clean Monochrome Black & White UI
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -12,7 +13,6 @@ import {
   Share2,
   CheckCircle2,
   Leaf,
-  Sparkles,
   ShieldCheck,
   Bug,
   Search,
@@ -51,7 +51,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheRef = useRef<Map<string, string>>(new Map());
 
-  // Auto-save to history on mount
   useEffect(() => {
     if (savedRef.current) return;
     savedRef.current = true;
@@ -64,7 +63,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     }
   }, []);
 
-  // Preload speech synthesis voices for local fallback
   useEffect(() => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
@@ -78,7 +76,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     }
   }, []);
 
-  // Stop audio on unmount
   useEffect(() => {
     return () => {
       if (audioPlayerRef.current) {
@@ -97,9 +94,9 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
   const severityBadgeClass = (sev?: string) => {
     const s = sev?.toLowerCase();
-    if (s === 'high') return 'bg-rose-50 text-rose-700 border-rose-200';
-    if (s === 'medium') return 'bg-amber-50 text-amber-700 border-amber-200';
-    return 'bg-slate-100 text-slate-800 border-slate-200';
+    if (s === 'high' || s === 'critical') return 'bg-slate-900 border-slate-900 text-white';
+    if (s === 'medium') return 'bg-slate-200 border-slate-300 text-slate-900';
+    return 'bg-white border-slate-300 text-slate-900';
   };
 
   const buildShareText = () => {
@@ -110,9 +107,18 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         : `FasalDost: Crop is healthy and free of disease.`;
     }
 
-    const diseaseName = (lang !== 'en' && d.disease_name_localized) || (lang === 'ur' && d.disease_name_ur) || d.disease_name_en;
-    const treatments = (lang !== 'en' && d.treatment_localized && d.treatment_localized.length > 0) ? d.treatment_localized : (d.treatment_en || []);
-    const prevention = (lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en;
+    const diseaseName =
+      (lang !== 'en' && d.disease_name_localized) ||
+      (lang === 'ur' && d.disease_name_ur) ||
+      d.disease_name_en;
+    const treatments =
+      lang !== 'en' && d.treatment_localized && d.treatment_localized.length > 0
+        ? d.treatment_localized
+        : d.treatment_en || [];
+    const prevention =
+      (lang !== 'en' && result.prevention_localized) ||
+      (lang === 'ur' && result.prevention_ur) ||
+      result.prevention_en;
 
     const lines = [
       `FasalDost — ${t('diagnosis', lang)}`,
@@ -143,12 +149,12 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       setShareToast(true);
       setTimeout(() => setShareToast(false), 2500);
     } catch {
-      alert(text);
+      setShareToast(true);
+      setTimeout(() => setShareToast(false), 2500);
     }
   };
 
   const buildSpokenText = (targetLang: Language): string => {
-    // Rejection / Non-Plant / Blurry
     if (result.rejection_code && result.rejection_code !== 'NONE') {
       const reason =
         (targetLang !== 'en' && result.rejection_reason_localized) ||
@@ -172,7 +178,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       }
     }
 
-    // Healthy crop
     if (result.is_healthy) {
       const crop =
         (targetLang !== 'en' && result.crop_detected_localized) ||
@@ -318,7 +323,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       return parts.join(' ');
     }
 
-    // Default English
     const crop = result.crop_detected_en || cropName || 'Plant';
     const diseaseName = d.disease_name_en;
     const desc = d.description_en || '';
@@ -341,7 +345,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   };
 
   const handleSpeak = async () => {
-    // If currently playing, stop immediately
     if (isSpeaking) {
       if (audioPlayerRef.current) {
         audioPlayerRef.current.pause();
@@ -379,7 +382,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       }
     }
 
-    // Primary Choice: Google Studio High-Definition Human-Like Audio Synthesis
     setIsLoadingAudio(true);
     try {
       const audioRes = await apiClient.diagnostics.synthesizeSpeech(text, lang);
@@ -398,15 +400,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         return;
       }
     } catch (apiErr) {
-      console.warn('[ResultScreen] Google Studio TTS error, falling back to Web Speech:', apiErr);
+      console.warn('[ResultScreen] TTS fallback to Web Speech:', apiErr);
     } finally {
       setIsLoadingAudio(false);
     }
 
-    // Secondary Choice: Native Web Speech API
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-
       const utterance = new SpeechSynthesisUtterance(text);
       const speechLangMap: Record<Language, string> = {
         en: 'en-US',
@@ -430,19 +430,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             voices.find((v) => v.name.toLowerCase().includes('urdu') || v.name.includes('اردو') || v.name.toLowerCase().includes('pakistan')) ||
             voices.find((v) => v.lang.toLowerCase().startsWith('hi') || v.name.toLowerCase().includes('hindi')) ||
             voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-
-          if (urVoice) {
-            utterance.voice = urVoice;
-          }
+          if (urVoice) utterance.voice = urVoice;
         } else {
           const langCode = targetLang.split('-')[0].toLowerCase();
           const matchedVoice =
             voices.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(targetLang.toLowerCase())) ||
             voices.find((v) => v.lang.toLowerCase().startsWith(langCode));
-
-          if (matchedVoice) {
-            utterance.voice = matchedVoice;
-          }
+          if (matchedVoice) utterance.voice = matchedVoice;
         }
       }
 
@@ -453,15 +447,22 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     }
   };
 
+  const detectedCropLabel =
+    (lang !== 'en' && result.crop_detected_localized) ||
+    (lang === 'ur' && result.crop_detected_ur) ||
+    result.crop_detected_en ||
+    cropName ||
+    '';
+
   return (
-    <div className="flex flex-col min-h-full pb-10">
+    <div className="flex flex-col min-h-full pb-8 space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between py-2 mb-3 border-b border-slate-100 pb-3">
+      <div className="flex items-center justify-between py-2 border-b border-slate-100 pb-3">
         <button
           onClick={onBack}
-          className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs cursor-pointer"
+          className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
         >
-          <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
         </button>
 
         <h2 className="text-base font-bold text-slate-900 inline-flex items-center gap-1.5">
@@ -469,9 +470,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <span>{t('diagnosis', lang)}</span>
         </h2>
 
-        {/* Action icons: Audio reader + Share */}
         <div className="flex items-center gap-2">
-          {/* Audio Reader button */}
           <button
             onClick={handleSpeak}
             disabled={isLoadingAudio}
@@ -482,38 +481,29 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 ? (lang === 'ur' ? 'آواز بند کریں' : 'Stop voice reading')
                 : lang === 'ur'
                 ? 'اردو آواز میں سنیں'
-                : lang === 'zh'
-                ? '语音播报'
-                : lang === 'hi'
-                ? 'बोलकर सुनें'
-                : lang === 'es'
-                ? 'Escuchar en voz alta'
-                : lang === 'ar'
-                ? 'استمع صوتياً'
                 : 'Listen to Diagnosis'
             }
-            className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-95 shadow-2xs cursor-pointer ${
+            className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
               isLoadingAudio
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                ? 'bg-slate-100 text-slate-800 border-slate-300'
                 : isSpeaking
-                ? 'bg-slate-900 text-white border-slate-900 animate-pulse ring-2 ring-emerald-500/30'
+                ? 'bg-slate-900 text-white border-slate-900'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
             {isLoadingAudio ? (
-              <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+              <Loader2 className="w-4 h-4 animate-spin text-slate-800" />
             ) : isSpeaking ? (
-              <Square className="w-4 h-4" />
+              <Square className="w-3.5 h-3.5" />
             ) : (
               <Volume2 className="w-4 h-4" />
             )}
           </button>
 
-          {/* Share button */}
           <button
             onClick={handleShare}
             title="Share Result"
-            className="w-10 h-10 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-50 transition active:scale-95 shadow-2xs"
+            className="w-10 h-10 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
           </button>
@@ -522,15 +512,15 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
       {/* Share Toast */}
       {shareToast && (
-        <div className="mb-3 p-2.5 rounded-xl bg-slate-900 text-white text-center text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 w-full">
-          <CheckCircle2 className="w-4 h-4 text-white" />
+        <div className="p-2.5 rounded-xl bg-slate-900 text-white text-center text-xs font-bold inline-flex items-center justify-center gap-1.5 w-full">
+          <CheckCircle2 className="w-4 h-4" />
           <span>Diagnosis copied to clipboard</span>
         </div>
       )}
 
       {/* Crop Thumbnail */}
       {imageUri ? (
-        <div className="rounded-2xl overflow-hidden mb-3 border border-slate-200 shadow-xs max-h-56 bg-slate-100">
+        <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-52">
           <img
             src={imageUri}
             alt="Scanned Crop"
@@ -538,91 +528,142 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           />
         </div>
       ) : (
-        <div className="h-24 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
+        <div className="h-24 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400">
           <Leaf className="w-8 h-8" />
         </div>
       )}
 
-      {/* Rejection / Non-Plant / Unclear Image Card */}
+      {/* Rejection / Healthy / Disease Content */}
       {result.rejection_code && result.rejection_code !== 'NONE' ? (
-        <div className="p-6 rounded-3xl border border-rose-300 bg-rose-50 text-center mb-4 shadow-sm space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center mx-auto text-rose-600">
+        <div className="p-6 rounded-3xl border border-slate-300 bg-slate-50 text-center space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto text-slate-900">
             <AlertTriangle className="w-7 h-7" />
           </div>
           <div>
-            <h3 className="text-lg font-black text-rose-900 mb-1">
+            <h3 className="text-lg font-black text-slate-900 mb-1">
               {result.rejection_code === 'NON_PLANT_IMAGE'
-                ? (lang === 'ur' ? 'تصویر پودے یا فصل کی نہیں ہے' : lang === 'zh' ? '检测到非植物图片' : lang === 'hi' ? 'गैर-पौधे की छवि पाई गई' : lang === 'es' ? 'Imagen no vegetal detectada' : lang === 'ar' ? 'تم اكتشاف صورة غير نباتية' : 'Non-Plant Image Detected')
-                : (lang === 'ur' ? 'تصویر واضح نہیں ہے' : lang === 'zh' ? '图片不清晰' : lang === 'hi' ? 'छवि स्पष्ट नहीं है' : lang === 'es' ? 'La imagen no es clara' : lang === 'ar' ? 'الصورة غير واضحة' : 'Image Is Not Clear')}
+                ? lang === 'ur'
+                  ? 'تصویر پودے یا فصل کی نہیں ہے'
+                  : lang === 'zh'
+                  ? '检测到非植物图片'
+                  : lang === 'hi'
+                  ? 'गैर-पौधे की छवि पाई गई'
+                  : lang === 'es'
+                  ? 'Imagen no vegetal detectada'
+                  : lang === 'ar'
+                  ? 'تم اكتشاف صورة غير نباتية'
+                  : 'Non-Plant Image Detected'
+                : lang === 'ur'
+                ? 'تصویر واضح نہیں ہے'
+                : lang === 'zh'
+                ? '图片不清晰'
+                : lang === 'hi'
+                ? 'छवि स्पष्ट नहीं है'
+                : lang === 'es'
+                ? 'La imagen no es clara'
+                : lang === 'ar'
+                ? 'الصورة غير واضحة'
+                : 'Image Is Not Clear'}
             </h3>
-            <p className="text-xs font-semibold text-rose-800 leading-relaxed max-w-sm mx-auto">
+            <p className="text-xs font-semibold text-slate-600 leading-relaxed max-w-xs mx-auto">
               {(lang !== 'en' && result.rejection_reason_localized) ||
-               (lang === 'ur' && result.rejection_reason_ur) ||
-               result.rejection_reason_en ||
-               'Please choose a correct image of the crop leaf.'}
+                (lang === 'ur' && result.rejection_reason_ur) ||
+                result.rejection_reason_en ||
+                'Please choose a correct image of the crop leaf.'}
             </p>
           </div>
           <button
             onClick={() => onNavigate('Scan')}
-            className="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-xs transition active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>{lang === 'ur' ? 'نئی صاف تصویر اسکین کریں' : lang === 'zh' ? '重新拍摄清晰照片' : lang === 'hi' ? 'नई स्पष्ट तस्वीर लें' : lang === 'es' ? 'Tomar nueva foto clara' : lang === 'ar' ? 'التقاط صورة واضحة جديدة' : 'Take or Select New Photo'}</span>
+            <span>
+              {lang === 'ur'
+                ? 'نئی صاف تصویر اسکین کریں'
+                : lang === 'zh'
+                ? '重新拍摄清晰照片'
+                : lang === 'hi'
+                ? 'नई स्पष्ट तस्वीर लें'
+                : lang === 'es'
+                ? 'Tomar nueva foto clara'
+                : lang === 'ar'
+                ? 'التقاط صورة واضحة جديدة'
+                : 'Take or Select New Photo'}
+            </span>
           </button>
         </div>
       ) : result.is_healthy ? (
-        <div className="p-5 rounded-2xl border border-emerald-200 bg-emerald-50 text-center mb-4 shadow-2xs space-y-3">
-          <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-          <div>
-            <div className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200 mb-1.5">
-              {(lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en || cropName || 'Crop Specimen'}
-            </div>
-            <h3 className="text-xl font-extrabold text-emerald-950">
-              {t('healthy', lang)}
-            </h3>
-            <p className="text-xs text-emerald-800 mt-1 max-w-md mx-auto leading-relaxed">
-              {lang === 'ur'
-                ? 'اس پتے پر فنگس، بیکٹیریا، وائرس یا کیڑوں کے کوئی مضر اثرات نہیں پائے گئے۔ پودے کے خلیات اور رنگت مکمل صحت مند ہے۔'
-                : lang === 'zh'
-                ? '该作物叶片组织完好，叶绿素分布均匀，未检测到真菌、细菌、病毒或害虫侵害。'
-                : lang === 'hi'
-                ? 'इस फसल की पत्ती पर कोई फंगल, बैक्टीरियल, वायरल या कीट क्षति नहीं पाई गई है। पत्ती के ऊतक पूरी तरह स्वस्थ हैं।'
-                : lang === 'es'
-                ? 'No se detectaron daños por hongos, bacterias, virus o plagas en este follaje. El espécimen muestra tejido foliar sano.'
-                : lang === 'ar'
-                ? 'لم يتم اكتشاف أي أضرار فطرية أو بكتيرية أو فيروسية أو حشرية على هذه الأوراق. العينة تُظهر أنسجة نباتية سليمة تمامًا.'
-                : 'No active fungal, bacterial, viral, or insect damage identified on this foliage. The specimen exhibits intact leaf tissue and active pigmentation.'}
-            </p>
-          </div>
+        <div className="p-5 rounded-2xl border border-slate-300 bg-slate-50 text-center space-y-2">
+          <CheckCircle2 className="w-11 h-11 text-slate-900 mx-auto" />
+          {detectedCropLabel && (
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold">
+              {detectedCropLabel}
+            </span>
+          )}
+          <h3 className="text-xl font-extrabold text-slate-900">
+            {t('healthy', lang)}
+          </h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {lang === 'ur'
+              ? 'اس پتے پر فنگس، بیکٹیریا، وائرس یا کیڑوں کے کوئی مضر اثرات نہیں پائے گئے۔ پودے کے خلیات اور رنگت مکمل صحت مند ہے۔'
+              : lang === 'zh'
+              ? '该作物叶片组织完好，叶绿素分布均匀，未检测到真菌、细菌、病毒或害虫侵害。'
+              : lang === 'hi'
+              ? 'इस फसल की पत्ती पर कोई फंगल, बैक्टीरियल, वायरल या कीट क्षति नहीं पाई गई है। पत्ती के ऊतक पूरी तरह स्वस्थ हैं।'
+              : lang === 'es'
+              ? 'No se detectaron daños por hongos, bacterias, virus o plagas en este follaje. El espécimen muestra tejido foliar sano.'
+              : lang === 'ar'
+              ? 'لم يتم اكتشاف أي أضرار فطرية أو بكتيرية أو فيروسية أو حشرية على هذه الأوراق. العينة تُظهر أنسجة نباتية سليمة تمامًا.'
+              : 'No active fungal, bacterial, viral, or insect damage identified on this foliage. The specimen exhibits intact leaf tissue and active pigmentation.'}
+          </p>
 
-          {((lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en) && (
-            <div className="mt-3 text-left rtl:text-right border-t border-emerald-200/60 pt-3">
-              <h4 className="text-xs font-bold text-emerald-950 mb-1 inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+          {((lang !== 'en' && result.prevention_localized) ||
+            (lang === 'ur' && result.prevention_ur) ||
+            result.prevention_en) && (
+            <div className="mt-3 text-left rtl:text-right border-t border-slate-200 pt-3">
+              <h4 className="text-xs font-bold text-slate-900 mb-1 inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-slate-800" />
                 <span>{t('prevention', lang)}</span>
               </h4>
-              <p className="text-xs text-emerald-900 leading-relaxed">
-                {(lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en}
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {(lang !== 'en' && result.prevention_localized) ||
+                  (lang === 'ur' && result.prevention_ur) ||
+                  result.prevention_en}
               </p>
             </div>
           )}
         </div>
       ) : (
         <>
-          {/* Multiple disease tabs if multiple co-occurring pathogens identified */}
           {diseases.length > 1 && (
-            <div className="mb-3">
-              <span className="text-[11px] text-slate-500 block mb-1 font-semibold">
-                {t('multipleDetected', lang)} ({diseases.length} {lang === 'ur' ? 'امراض' : lang === 'zh' ? '种病害' : lang === 'hi' ? 'रोग' : lang === 'es' ? 'patógenos' : lang === 'ar' ? 'أمراض' : 'pathogens'})
+            <div>
+              <span className="text-[11px] text-slate-500 block mb-1.5 font-semibold">
+                {t('multipleDetected', lang)} ({diseases.length}{' '}
+                {lang === 'ur'
+                  ? 'امراض'
+                  : lang === 'zh'
+                  ? '种病害'
+                  : lang === 'hi'
+                  ? 'रोग'
+                  : lang === 'es'
+                  ? 'patógenos'
+                  : lang === 'ar'
+                  ? 'أمراض'
+                  : 'pathogens'}
+                )
               </span>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {diseases.map((d, i) => {
-                  const tabName = (lang !== 'en' && d.disease_name_localized) || (lang === 'ur' && d.disease_name_ur) || d.disease_name_en.split('(')[0].trim() || `Pathogen ${i + 1}`;
+                  const tabName =
+                    (lang !== 'en' && d.disease_name_localized) ||
+                    (lang === 'ur' && d.disease_name_ur) ||
+                    d.disease_name_en.split('(')[0].trim() ||
+                    `Pathogen ${i + 1}`;
                   return (
                     <button
                       key={i}
                       onClick={() => setActiveIndex(i)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border flex items-center gap-1.5 ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all border flex items-center gap-1.5 cursor-pointer ${
                         activeIndex === i
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -630,9 +671,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                     >
                       <span>{tabName}</span>
                       {typeof d.confidence === 'number' && d.confidence > 0 && (
-                        <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                          activeIndex === i ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                        }`}>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            activeIndex === i
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
                           {d.confidence}%
                         </span>
                       )}
@@ -643,89 +688,121 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
           )}
 
-          {/* Disease Detail Card - Authentic Clinical Pathology */}
           {currentDisease ? (
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs mb-4 space-y-4">
-              {/* Specimen and Disease Title Header */}
-              <div>
-                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  {((lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en) && (
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                      {(lang !== 'en' && result.crop_detected_localized) || (lang === 'ur' && result.crop_detected_ur) || result.crop_detected_en}
+            <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3.5">
+              {(detectedCropLabel ||
+                (typeof currentDisease.confidence === 'number' &&
+                  currentDisease.confidence > 0)) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {detectedCropLabel && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-bold uppercase text-slate-700">
+                      {detectedCropLabel}
                     </span>
                   )}
-                  {typeof currentDisease.confidence === 'number' && currentDisease.confidence > 0 && (
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      {currentDisease.confidence}% {lang === 'ur' ? 'درستگی کا تناسب' : lang === 'zh' ? '诊断置信度' : lang === 'hi' ? 'विश्वसनीयता' : lang === 'es' ? 'Certeza Diagnóstica' : lang === 'ar' ? 'دقة التشخيص' : 'Diagnostic Confidence'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <h3 className="text-base font-extrabold text-slate-900 inline-flex items-center gap-2">
-                      <Bug className="w-4 h-4 text-slate-800 shrink-0" />
-                      <span>
-                        {(lang !== 'en' && currentDisease.disease_name_localized) ||
-                         (lang === 'ur' && currentDisease.disease_name_ur) ||
-                         currentDisease.disease_name_en}
+                  {typeof currentDisease.confidence === 'number' &&
+                    currentDisease.confidence > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-800">
+                        {currentDisease.confidence}% {t('confidence', lang)}
                       </span>
-                    </h3>
-                    {((lang !== 'en' && currentDisease.disease_name_localized) || currentDisease.disease_name_ur) && (
-                      <div className="text-xs font-semibold text-slate-500 mt-0.5">
-                        {currentDisease.disease_name_en}
-                      </div>
                     )}
-                  </div>
-
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap border shrink-0 ${severityBadgeClass(
-                      currentDisease.severity
-                    )}`}
-                  >
-                    ● {t(currentDisease.severity || 'low', lang)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Clinical Pathology Description */}
-              {((lang !== 'en' && currentDisease.description_localized) || currentDisease.description_en) && (
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed">
-                  <div className="font-bold text-slate-900 mb-1 text-[11px] uppercase tracking-wide">
-                    {lang === 'ur' ? 'طبی معائنہ' : lang === 'zh' ? '病理评估' : lang === 'hi' ? 'रोग मूल्यांकन' : lang === 'es' ? 'Evaluación Patológica' : lang === 'ar' ? 'التقييم المرضي' : 'Pathological Assessment'}
-                  </div>
-                  <p>{(lang !== 'en' && currentDisease.description_localized) || currentDisease.description_en}</p>
                 </div>
               )}
 
-              {/* Observed Foliar Symptoms */}
-              {(((lang !== 'en' && currentDisease.symptoms_localized && currentDisease.symptoms_localized.length > 0) ? currentDisease.symptoms_localized : currentDisease.symptoms_en) || []).length > 0 && (
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1">
+                  <h3 className="text-base font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+                    <Bug className="w-4 h-4 text-slate-800 shrink-0" />
+                    <span>
+                      {(lang !== 'en' && currentDisease.disease_name_localized) ||
+                        (lang === 'ur' && currentDisease.disease_name_ur) ||
+                        currentDisease.disease_name_en}
+                    </span>
+                  </h3>
+                  {((lang !== 'en' && currentDisease.disease_name_localized) ||
+                    currentDisease.disease_name_ur) && (
+                    <div className="text-xs font-semibold text-slate-500 mt-0.5">
+                      {currentDisease.disease_name_en}
+                    </div>
+                  )}
+                </div>
+
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${severityBadgeClass(
+                    currentDisease.severity
+                  )}`}
+                >
+                  ● {t(currentDisease.severity || 'low', lang)}
+                </span>
+              </div>
+
+              {((lang !== 'en' && currentDisease.description_localized) ||
+                currentDisease.description_en) && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed">
+                  <div className="font-bold text-slate-900 mb-1 text-[11px] uppercase">
+                    {lang === 'ur'
+                      ? 'طبی معائنہ'
+                      : lang === 'zh'
+                      ? '病理评估'
+                      : lang === 'hi'
+                      ? 'रोग मूल्यांकन'
+                      : lang === 'es'
+                      ? 'Evaluación Patológica'
+                      : lang === 'ar'
+                      ? 'التقييم المرضي'
+                      : 'Pathological Assessment'}
+                  </div>
+                  <p>
+                    {(lang !== 'en' && currentDisease.description_localized) ||
+                      currentDisease.description_en}
+                  </p>
+                </div>
+              )}
+
+              {(((lang !== 'en' &&
+                currentDisease.symptoms_localized &&
+                currentDisease.symptoms_localized.length > 0
+                ? currentDisease.symptoms_localized
+                : currentDisease.symptoms_en) || []).length > 0) && (
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                   <h4 className="text-xs font-bold text-slate-900 mb-2 inline-flex items-center gap-1.5">
-                    <Search className="w-4 h-4 text-slate-800" />
+                    <Search className="w-3.5 h-3.5 text-slate-800" />
                     <span>{t('symptoms', lang)}</span>
                   </h4>
                   <ul className="space-y-1.5 text-xs text-slate-700">
-                    {(((lang !== 'en' && currentDisease.symptoms_localized && currentDisease.symptoms_localized.length > 0) ? currentDisease.symptoms_localized : currentDisease.symptoms_en) || []).map((s, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-rose-500 font-bold shrink-0 mt-0.5">•</span>
-                        <span>{s}</span>
+                    {((lang !== 'en' &&
+                    currentDisease.symptoms_localized &&
+                    currentDisease.symptoms_localized.length > 0
+                      ? currentDisease.symptoms_localized
+                      : currentDisease.symptoms_en) || []).map((s, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-slate-900 font-bold shrink-0">•</span>
+                        <span className="leading-relaxed">{s}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {/* Prescribed Treatments & Dosages */}
-              {(((lang !== 'en' && currentDisease.treatment_localized && currentDisease.treatment_localized.length > 0) ? currentDisease.treatment_localized : currentDisease.treatment_en) || []).length > 0 && (
+              {(((lang !== 'en' &&
+                currentDisease.treatment_localized &&
+                currentDisease.treatment_localized.length > 0
+                ? currentDisease.treatment_localized
+                : currentDisease.treatment_en) || []).length > 0) && (
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 mb-2 inline-flex items-center gap-1.5">
-                    <Pill className="w-4 h-4 text-slate-800" />
+                    <Pill className="w-3.5 h-3.5 text-slate-800" />
                     <span>{t('treatment', lang)}</span>
                   </h4>
                   <div className="space-y-2">
-                    {(((lang !== 'en' && currentDisease.treatment_localized && currentDisease.treatment_localized.length > 0) ? currentDisease.treatment_localized : currentDisease.treatment_en) || []).map((step, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    {((lang !== 'en' &&
+                    currentDisease.treatment_localized &&
+                    currentDisease.treatment_localized.length > 0
+                      ? currentDisease.treatment_localized
+                      : currentDisease.treatment_en) || []).map((step, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100"
+                      >
                         <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
@@ -738,11 +815,14 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 </div>
               )}
 
-              {/* Urgent Action Timeline */}
-              {((lang !== 'en' && currentDisease.urgency_localized) || currentDisease.urgency_en) && (
-                <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-900 font-semibold leading-relaxed flex items-center gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                  <span>{(lang !== 'en' && currentDisease.urgency_localized) || currentDisease.urgency_en}</span>
+              {((lang !== 'en' && currentDisease.urgency_localized) ||
+                currentDisease.urgency_en) && (
+                <div className="p-3.5 rounded-xl bg-slate-900 text-xs text-white font-semibold leading-relaxed flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-white shrink-0" />
+                  <span>
+                    {(lang !== 'en' && currentDisease.urgency_localized) ||
+                      currentDisease.urgency_en}
+                  </span>
                 </div>
               )}
             </div>
@@ -752,32 +832,28 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
           )}
 
-          {/* Prevention & Cultural Management Advice */}
-          {((lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en) && (
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white mb-4 shadow-2xs">
+          {((lang !== 'en' && result.prevention_localized) ||
+            (lang === 'ur' && result.prevention_ur) ||
+            result.prevention_en) && (
+            <div className="p-4 rounded-2xl border border-slate-200 bg-white">
               <h4 className="text-xs font-bold text-slate-900 mb-1.5 inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-slate-800" />
                 <span>{t('prevention', lang)}</span>
               </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {(lang !== 'en' && result.prevention_localized) || (lang === 'ur' && result.prevention_ur) || result.prevention_en}
+                {(lang !== 'en' && result.prevention_localized) ||
+                  (lang === 'ur' && result.prevention_ur) ||
+                  result.prevention_en}
               </p>
             </div>
           )}
         </>
       )}
 
-      {/* Authentic Model Provenance Footer */}
-      {(result.ai_model || result.ai_provider) && result.rejection_code === 'NONE' && (
-        <div className="text-center text-[10px] text-slate-400 font-mono mb-2">
-          Diagnostic Evaluation Engine: {result.ai_provider === 'openrouter' ? `OpenRouter (${result.ai_model})` : (result.ai_model || 'Google Gemini Vision')}
-        </div>
-      )}
-
       {/* Scan Again Button */}
       <button
         onClick={() => onNavigate('Home')}
-        className="w-full rounded-2xl bg-slate-900 hover:bg-slate-800 text-white p-4 font-extrabold text-base shadow-sm transition active:scale-[0.98] mt-2 inline-flex items-center justify-center gap-2"
+        className="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer"
       >
         <RefreshCw className="w-4 h-4" />
         <span>{t('scanAgain', lang)}</span>

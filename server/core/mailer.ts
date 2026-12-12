@@ -89,8 +89,8 @@ export async function sendOtpEmail(toEmail: string, otpCode: string, farmerName?
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; padding: 24px;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <div style="display: inline-block; background-color: #0f172a; color: #ffffff; padding: 12px; border-radius: 12px; font-size: 20px; font-weight: bold;">
-              🌱 FasalDost
+            <div style="display: inline-block; background-color: #0f172a; color: #ffffff; padding: 12px 18px; border-radius: 12px; font-size: 20px; font-weight: bold;">
+              FasalDost
             </div>
             <h2 style="color: #0f172a; margin-top: 16px; margin-bottom: 4px; font-size: 20px;">Email Verification Code</h2>
             <p style="color: #64748b; font-size: 13px; margin-top: 0;">Protecting your farm data against bots & unauthorized accounts</p>

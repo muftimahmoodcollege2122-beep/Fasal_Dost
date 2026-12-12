@@ -28,16 +28,15 @@
       "fallbackToCacheTimeout": 0
     },
     "runtimeVersion": {
-      "policy": "fingerprint"
+      "policy": "appVersion"
     },
     "plugins": [
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow FasalDost to access your camera to scan crops for diseases and verify CNIC identity."
+          "cameraPermission": "Allow FasalDost to access your camera to scan crops for diseases."
         }
-      ],
-      "expo-updates"
+      ]
     ]
   }
 }

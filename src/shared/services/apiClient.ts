@@ -5,7 +5,6 @@
 
 import { auth } from '../../utils/firebase';
 import { DiagnosticResultDto } from '../../../server/modules/diagnostics/diagnostics.interface';
-import { MarketplaceProduceListingDto } from '../../../server/modules/marketplace/marketplace.interface';
 import { FarmerProfileDto, FarmerOverviewStats } from '../../../server/modules/farmers/farmer.interface';
 import { UserAccountDto, RegisterFarmerDto } from '../../../server/modules/auth/auth.interface';
 
@@ -38,15 +37,10 @@ class ApiClient {
     const currentUser = auth.currentUser;
     const fallbackUid = typeof window !== 'undefined' ? localStorage.getItem('fd_farmer_id_v1') : null;
     const uid = currentUser?.uid || fallbackUid || 'guest_farmer';
-    const openRouterKey = typeof window !== 'undefined' ? localStorage.getItem('fd_openrouter_api_key') : null;
-    const openRouterModel = typeof window !== 'undefined' ? localStorage.getItem('fd_openrouter_model') : null;
-
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'x-client-platform': 'web',
       'x-user-uid': uid,
-      ...(openRouterKey ? { 'x-openrouter-api-key': openRouterKey } : {}),
-      ...(openRouterModel ? { 'x-openrouter-model': openRouterModel } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers as Record<string, string>),
     };
@@ -106,9 +100,7 @@ class ApiClient {
       cropName = '',
       language = 'en',
       province?: string,
-      district?: string,
-      openRouterApiKey?: string,
-      openRouterModel?: string
+      district?: string
     ): Promise<DiagnosticResultDto> => {
       return this.request<DiagnosticResultDto>('/api/diagnostics/scan', {
         method: 'POST',
@@ -121,8 +113,6 @@ class ApiClient {
           language,
           province,
           district,
-          openRouterApiKey,
-          openRouterModel,
         }),
       });
     },
@@ -156,27 +146,6 @@ class ApiClient {
     },
   };
 
-  public marketplace = {
-    getListings: async (params?: Record<string, string>): Promise<MarketplaceProduceListingDto[]> => {
-      const searchParams = new URLSearchParams(params);
-      const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-      return this.request<MarketplaceProduceListingDto[]>(`/api/marketplace/listings${query}`);
-    },
-    getListingById: async (id: string): Promise<MarketplaceProduceListingDto> => {
-      return this.request<MarketplaceProduceListingDto>(`/api/marketplace/listings/${id}`);
-    },
-    createListing: async (listing: any): Promise<MarketplaceProduceListingDto> => {
-      return this.request<MarketplaceProduceListingDto>('/api/marketplace/listings', {
-        method: 'POST',
-        body: JSON.stringify(listing),
-      });
-    },
-    deleteListing: async (id: string): Promise<boolean> => {
-      await this.request(`/api/marketplace/listings/${id}`, { method: 'DELETE' });
-      return true;
-    },
-  };
-
   public storage = {
     upload: async (folder: string, fileData: string, originalName?: string): Promise<{ url: string; key: string }> => {
       return this.request<{ url: string; key: string }>('/api/storage/upload', {
@@ -196,51 +165,8 @@ class ApiClient {
         body: JSON.stringify(data),
       });
     },
-    verifySeller: async (uid: string, data: any): Promise<FarmerProfileDto> => {
-      return this.request<FarmerProfileDto>(`/api/farmers/verify-seller/${uid}`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-    getVerifications: async (): Promise<any[]> => {
-      return this.request<any[]>('/api/farmers/admin/verifications');
-    },
-    reviewVerification: async (uid: string, decision: 'approved' | 'rejected', reason?: string): Promise<any> => {
-      return this.request<any>(`/api/farmers/admin/verifications/${uid}/decision`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, reason }),
-      });
-    },
     getStats: async (uid: string): Promise<FarmerOverviewStats> => {
       return this.request<FarmerOverviewStats>(`/api/farmers/stats?uid=${uid}`);
-    },
-  };
-
-  public subscriptions = {
-    getPlans: async (): Promise<any> => {
-      const res = await fetch('/api/subscriptions/plans');
-      return await res.json();
-    },
-    getCurrent: async (): Promise<any> => {
-      const fallbackUid = typeof window !== 'undefined' ? localStorage.getItem('fd_farmer_id_v1') : null;
-      const uid = auth.currentUser?.uid || fallbackUid || 'guest_farmer';
-      const res = await fetch(`/api/subscriptions/current?userId=${uid}`, {
-        headers: { 'x-user-uid': uid },
-      });
-      return await res.json();
-    },
-    subscribe: async (data: { plan: string; billingCycle: string; paymentMethod: string; paymentReference?: string }): Promise<any> => {
-      const fallbackUid = typeof window !== 'undefined' ? localStorage.getItem('fd_farmer_id_v1') : null;
-      const uid = auth.currentUser?.uid || fallbackUid || 'guest_farmer';
-      const res = await fetch('/api/subscriptions/subscribe', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-uid': uid,
-        },
-        body: JSON.stringify({ ...data, userId: uid }),
-      });
-      return await res.json();
     },
   };
 }
