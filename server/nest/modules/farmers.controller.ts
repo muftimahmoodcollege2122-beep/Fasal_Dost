@@ -1,9 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // server/nest/modules/farmers.controller.ts
-// NestJS Farmers Profile & Stats Controller (/api/farmers/*)
+// NestJS Farmers Profile, Farms, & Stats Controller (/api/farmers/*)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Body, Controller, Get, Headers, Param, Put, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { farmerService } from '../../modules/farmers/farmer.service';
 import type { AuthRequest } from '../../core/auth';
 import { OptionalAuthGuard } from '../common/optional-auth.guard';
@@ -74,5 +85,52 @@ export class FarmersNestController {
     const uid = resolveUid(paramUid, req, headers);
     const updated = await farmerService.upsertProfile(uid, body);
     return buildApiEnvelope(updated);
+  }
+
+  // ── Multi-Farm Endpoints (Separated from Farmer Residence) ────────────────
+  @Get('farms')
+  async listMyFarms(
+    @Req() req: AuthRequest,
+    @Headers() headers: Record<string, string | undefined>
+  ) {
+    const uid = resolveUid(undefined, req, headers);
+    const farmsList = await farmerService.listFarms(uid);
+    return buildApiEnvelope(farmsList);
+  }
+
+  @Post('farms')
+  async createFarm(
+    @Req() req: AuthRequest,
+    @Body() body: any,
+    @Headers() headers: Record<string, string | undefined>
+  ) {
+    const uid = resolveUid(undefined, req, headers);
+    const created = await farmerService.createFarm(uid, body);
+    return buildApiEnvelope(created);
+  }
+
+  @Put('farms/:farmId')
+  async updateFarm(
+    @Param('farmId') farmIdRaw: string,
+    @Req() req: AuthRequest,
+    @Body() body: any,
+    @Headers() headers: Record<string, string | undefined>
+  ) {
+    const uid = resolveUid(undefined, req, headers);
+    const farmId = parseInt(farmIdRaw, 10);
+    const updated = await farmerService.updateFarm(uid, farmId, body);
+    return buildApiEnvelope(updated);
+  }
+
+  @Delete('farms/:farmId')
+  async deleteFarm(
+    @Param('farmId') farmIdRaw: string,
+    @Req() req: AuthRequest,
+    @Headers() headers: Record<string, string | undefined>
+  ) {
+    const uid = resolveUid(undefined, req, headers);
+    const farmId = parseInt(farmIdRaw, 10);
+    const deleted = await farmerService.deleteFarm(uid, farmId);
+    return buildApiEnvelope({ deleted, farmId });
   }
 }

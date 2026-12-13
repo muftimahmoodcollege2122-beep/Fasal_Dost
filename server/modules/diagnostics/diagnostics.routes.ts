@@ -10,6 +10,7 @@ import { optionalAuth } from '../../core/auth';
 const router = Router();
 
 router.post('/scan', optionalAuth, (req, res, next) => diagnosticsController.scan(req, res, next));
+router.post('/translate', optionalAuth, (req, res, next) => diagnosticsController.translate(req, res, next));
 router.post('/tts', (req, res, next) => diagnosticsController.synthesizeSpeech(req, res, next));
 router.get('/history', optionalAuth, (req, res, next) => diagnosticsController.getHistory(req, res, next));
 router.get('/history/:scanCode', optionalAuth, (req, res, next) => diagnosticsController.getScanByCode(req, res, next));

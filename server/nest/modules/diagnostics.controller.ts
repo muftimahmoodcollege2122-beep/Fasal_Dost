@@ -39,6 +39,8 @@ export class DiagnosticsNestController {
       imageBase64,
       cropName,
       language,
+      farmId,
+      location,
       province,
       district,
       apiKey,
@@ -59,6 +61,8 @@ export class DiagnosticsNestController {
       language: userLang,
       userId,
       clientIp,
+      farmId: farmId ? Number(farmId) : undefined,
+      location,
       province,
       district,
       apiKey: customApiKey,
@@ -66,12 +70,7 @@ export class DiagnosticsNestController {
       openRouterModel: customOpenRouterModel,
     });
 
-    return buildApiEnvelope(result, {
-      crop: result.crop_detected_en,
-      scanCode: result.scanCode,
-      rejectionCode: result.rejection_code,
-      pipelineVersion: result.pipeline_version,
-    });
+    return buildApiEnvelope(result);
   }
 
   @Post('tts')
@@ -96,7 +95,7 @@ export class DiagnosticsNestController {
     const userId = req.user?.uid || headers?.['x-user-uid'] || 'guest';
     const limit = limitRaw ? parseInt(limitRaw, 10) : 20;
     const history = await diagnosticsService.getScanHistory(userId, limit);
-    return buildApiEnvelope(history, { count: history.length });
+    return buildApiEnvelope(history);
   }
 
   @Get('history/:scanCode')
@@ -143,7 +142,7 @@ export class DiagnosticsNestController {
   @Get('crops')
   async getSupportedCrops() {
     const crops = await diagnosticsService.getSupportedCrops();
-    return buildApiEnvelope({ crops, count: crops.length });
+    return buildApiEnvelope({ crops });
   }
 
   @Get('health')

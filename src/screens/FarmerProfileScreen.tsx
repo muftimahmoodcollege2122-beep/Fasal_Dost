@@ -17,8 +17,9 @@ import {
   Info,
   ChevronRight,
 } from 'lucide-react';
-import { Language, t, PROVINCES, CROPS } from '../utils/i18n';
+import { Language, t, getLocalizedCrops, getLocalizedCropName, localizeCountryName } from '../utils/i18n';
 import { saveFarmerProfile, getFarmerProfile } from '../utils/store';
+import { apiClient, CountryItem } from '../shared/services/apiClient';
 
 interface FarmerProfileScreenProps {
   lang: Language;
@@ -38,6 +39,8 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
   const [currentStep, setCurrentStep] = useState(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [countries, setCountries] = useState<CountryItem[]>([]);
+  const [countryCode, setCountryCode] = useState('');
   const [province, setProvince] = useState('');
   const [district, setDistrict] = useState('');
   const [tehsil, setTehsil] = useState('');
@@ -49,10 +52,15 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
 
   useEffect(() => {
     (async () => {
+      try {
+        const list = await apiClient.geography.listCountries();
+        setCountries(list);
+      } catch {}
       const p = await getFarmerProfile();
       if (p) {
         setName(p.name || '');
         setPhone(p.phone || '');
+        setCountryCode(p.countryCode || '');
         setProvince(p.province || '');
         setDistrict(p.district || '');
         setTehsil(p.tehsil || '');
@@ -70,15 +78,9 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
 
   const goNext = () => {
     setValidationError('');
-    if (currentStep === 1) {
-      if (!name.trim()) {
-        setValidationError(t('nameRequired', lang));
-        return;
-      }
-      if (!province) {
-        setValidationError(t('provinceRequired', lang));
-        return;
-      }
+    if (currentStep === 1 && !name.trim()) {
+      setValidationError(t('nameRequired', lang));
+      return;
     }
     if (currentStep < 3) {
       setCurrentStep((s) => s + 1);
@@ -100,11 +102,14 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
     const ok = await saveFarmerProfile({
       name: name.trim(),
       phone: phone.trim(),
-      province,
+      countryCode: countryCode || null,
+      province: province.trim(),
       district: district.trim(),
       tehsil: tehsil.trim(),
       landSize: landSize.trim(),
       crops: selectedCrops,
+      residenceLabel: [tehsil.trim(), district.trim(), province.trim()].filter(Boolean).join(', ') || null,
+      locationSkipped: !countryCode && !province.trim() && !district.trim(),
       savedAt: new Date().toISOString(),
     });
     setSaving(false);
@@ -124,10 +129,15 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
   };
 
   const steps = [
-    { icon: User, en: 'Personal Info' },
-    { icon: MapPin, en: 'Your Location' },
-    { icon: Sprout, en: 'Land & Crops' },
+    { icon: User, en: t('stepPersonalInfo', lang) },
+    { icon: MapPin, en: t('stepYourLocation', lang) },
+    { icon: Sprout, en: t('stepLandCrops', lang) },
   ];
+
+  const matchedCountry = countries.find((c) => c.alpha2 === countryCode);
+  const selectedCountryName = matchedCountry
+    ? localizeCountryName(matchedCountry.alpha2, matchedCountry.commonNameEn, lang)
+    : '';
 
   return (
     <div className="flex flex-col min-h-full pb-8 space-y-4">
@@ -135,6 +145,7 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
       <div className="flex items-center justify-between py-2 border-b border-slate-100 pb-3">
         {!isOnboarding || currentStep > 1 ? (
           <button
+            type="button"
             onClick={goPrev}
             className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
           >
@@ -150,8 +161,8 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
         </h2>
 
         <button
+          type="button"
           onClick={() => onNavigate('Settings')}
-          title="Settings & Farm Hub"
           className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
         >
           <Settings className="w-4 h-4" />
@@ -160,21 +171,21 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
 
       {/* Welcome Banner */}
       {isOnboarding && (
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-          <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center mx-auto mb-2 text-slate-800">
-            <Sprout className="w-6 h-6" />
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center">
+          <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center mb-2">
+            <Sprout className="w-6 h-6 text-slate-800" />
           </div>
-          <h3 className="font-extrabold text-slate-900 text-base mb-1">
+          <h3 className="text-base font-extrabold text-slate-900 mb-1">
             {t('welcomeTitle', lang)}
           </h3>
-          <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+          <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
             {t('welcomeDesc', lang)}
           </p>
         </div>
       )}
 
       {/* 3-Step Indicators */}
-      <div className="flex items-center justify-between px-2">
+      <div className="flex justify-between px-2">
         {steps.map((s, idx) => {
           const stepNum = idx + 1;
           const isActive = currentStep === stepNum;
@@ -182,9 +193,9 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
           const IconComp = s.icon;
 
           return (
-            <div key={idx} className="flex flex-col items-center flex-1">
+            <div key={idx} className="flex-1 flex flex-col items-center">
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all border ${
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${
                   isActive
                     ? 'border-slate-900 bg-slate-900 text-white'
                     : isDone
@@ -208,13 +219,13 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
 
       {validationError && (
         <div className="p-3.5 rounded-xl border border-slate-300 bg-slate-100 text-slate-900 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-slate-900 shrink-0" />
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{validationError}</span>
         </div>
       )}
 
       {savedSuccess && (
-        <div className="p-3.5 rounded-xl bg-slate-900 text-white text-xs font-bold text-center flex items-center justify-center gap-2">
+        <div className="p-3.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
           <span>{t('profileSaved', lang)}</span>
         </div>
@@ -254,24 +265,20 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5 inline-flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-slate-700" />
-              <span>{t('farmerProvince', lang)} *</span>
+              <span>{t('countryLabel', lang)}</span>
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              {PROVINCES.map((prov) => (
-                <button
-                  key={prov}
-                  type="button"
-                  onClick={() => setProvince(prov)}
-                  className={`p-3 rounded-xl text-xs font-bold border transition-all text-left cursor-pointer ${
-                    province === prov
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {prov}
-                </button>
+            <select
+              value={countryCode}
+              onChange={(e) => setCountryCode(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-hidden focus:border-slate-900 cursor-pointer"
+            >
+              <option value="">{t('countryPH', lang)}</option>
+              {countries.map((c) => (
+                <option key={c.alpha2} value={c.alpha2}>
+                  {localizeCountryName(c.alpha2, c.commonNameEn, lang)}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
         </div>
       )}
@@ -281,35 +288,48 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
         <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3.5">
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5">
-              {t('farmerDistrict', lang)}
+              {t('regionFullLabel', lang)}
             </label>
             <input
               type="text"
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-              placeholder={t('districtPH', lang)}
+              value={province}
+              onChange={(e) => setProvince(e.target.value)}
+              placeholder={t('regionFullPH', lang)}
               className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-slate-900"
             />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5">
-              {t('farmerTehsil', lang)}
+              {t('cityDistrictFullLabel', lang)}
+            </label>
+            <input
+              type="text"
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+              placeholder={t('cityDistrictFullPH', lang)}
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-slate-900"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              {t('areaMunicipalityLabel', lang)}
             </label>
             <input
               type="text"
               value={tehsil}
               onChange={(e) => setTehsil(e.target.value)}
-              placeholder={t('tehsilPH', lang)}
+              placeholder={t('areaPH', lang)}
               className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-slate-900"
             />
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-start gap-2 text-xs text-slate-500">
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-start gap-2">
             <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-            <span>
-              Accurate location information enables hyper-localized disease alerts and personalized crop advisories.
-            </span>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {t('locationAccuracyNote', lang)}
+            </p>
           </div>
         </div>
       )}
@@ -322,16 +342,16 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
                 {t('farmerLand', lang)}
               </label>
-              <div className="relative">
+              <div className="relative flex items-center">
                 <input
                   type="number"
                   value={landSize}
                   onChange={(e) => setLandSize(e.target.value)}
                   placeholder={t('landPH', lang)}
-                  className="w-full px-3 py-2.5 pr-16 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-slate-900"
+                  className="w-full px-3 py-2.5 pr-16 rtl:pr-3 rtl:pl-16 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-slate-900"
                 />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                  Acres
+                <span className="absolute right-3.5 rtl:right-auto rtl:left-3.5 text-xs font-semibold text-slate-400">
+                  {t('acresUnit', lang)}
                 </span>
               </div>
             </div>
@@ -342,17 +362,17 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
                 <span>{t('farmerCrops', lang)}</span>
               </label>
               <p className="text-[11px] text-slate-400 mb-2">
-                Select one or more cultivated crops
+                {t('selectCropsHint', lang)}
               </p>
-              <div className="grid grid-cols-3 gap-1.5 max-h-48 overflow-y-auto pr-1">
-                {CROPS.map((crop) => {
+              <div className="grid grid-cols-3 gap-1.5">
+                {getLocalizedCrops(lang).map((crop) => {
                   const selected = selectedCrops.includes(crop.en);
                   return (
                     <button
                       key={crop.en}
                       type="button"
                       onClick={() => toggleCrop(crop.en)}
-                      className={`py-2 px-1.5 rounded-xl text-xs font-semibold border transition-all text-center cursor-pointer ${
+                      className={`py-2 px-1.5 rounded-xl border text-xs font-semibold truncate transition-all cursor-pointer ${
                         selected
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -366,47 +386,69 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
-            <h4 className="font-bold text-slate-900 mb-1.5 inline-flex items-center gap-1.5">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs text-slate-600">
+            <h4 className="font-bold text-slate-900 inline-flex items-center gap-1.5 mb-1">
               <CheckCircle2 className="w-4 h-4 text-slate-800" />
-              <span>Profile Summary</span>
+              <span>{t('profileSummaryTitle', lang)}</span>
             </h4>
-            <p><span className="font-bold text-slate-800">Name:</span> {name || '—'}</p>
-            {phone && <p><span className="font-bold text-slate-800">Phone:</span> {phone}</p>}
-            <p><span className="font-bold text-slate-800">Province:</span> {province || '—'}</p>
-            {district && <p><span className="font-bold text-slate-800">District:</span> {district}</p>}
-            {landSize && <p><span className="font-bold text-slate-800">Land:</span> {landSize} Acres</p>}
+            <p>
+              <strong className="text-slate-800">{t('summaryName', lang)}</strong> {name || '—'}
+            </p>
+            {phone && (
+              <p>
+                <strong className="text-slate-800">{t('summaryPhone', lang)}</strong> {phone}
+              </p>
+            )}
+            {selectedCountryName && (
+              <p>
+                <strong className="text-slate-800">{t('summaryCountry', lang)}</strong> {selectedCountryName}
+              </p>
+            )}
+            {province && (
+              <p>
+                <strong className="text-slate-800">{t('summaryRegion', lang)}</strong> {province}
+              </p>
+            )}
+            {district && (
+              <p>
+                <strong className="text-slate-800">{t('summaryCityDistrict', lang)}</strong> {district}
+              </p>
+            )}
+            {landSize && (
+              <p>
+                <strong className="text-slate-800">{t('summaryLand', lang)}</strong> {landSize} {t('acresUnit', lang)}
+              </p>
+            )}
             {selectedCrops.length > 0 && (
-              <p><span className="font-bold text-slate-800">Crops:</span> {selectedCrops.join(', ')}</p>
+              <p>
+                <strong className="text-slate-800">{t('summaryCrops', lang)}</strong>{' '}
+                {selectedCrops.map((c) => getLocalizedCropName(c, lang)).join(', ')}
+              </p>
             )}
           </div>
         </div>
       )}
 
       {/* Next / Save Button */}
-      <div className="pt-2 flex gap-3">
+      <div className="pt-2">
         {currentStep < 3 ? (
           <button
+            type="button"
             onClick={goNext}
-            className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
           >
-            <span>Next</span>
-            <ChevronRight className="w-4 h-4" />
+            <span>{t('nextBtn', lang)}</span>
+            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </button>
         ) : (
           <button
+            type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
           >
-            {saving ? (
-              <span>Saving profile...</span>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{t('saveProfile', lang)}</span>
-              </>
-            )}
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{saving ? t('savingProfileMsg', lang) : t('saveProfile', lang)}</span>
           </button>
         )}
       </div>
@@ -418,7 +460,7 @@ export const FarmerProfileScreen: React.FC<FarmerProfileScreenProps> = ({
             onClick={onSignOut}
             className="text-xs font-semibold text-slate-700 hover:underline cursor-pointer"
           >
-            Sign Out of Account
+            {t('signOutAccount', lang)}
           </button>
         </div>
       )}

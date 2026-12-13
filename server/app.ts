@@ -10,6 +10,8 @@ import express, { Express } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { openTelemetryMiddleware } from './core/telemetry';
+import { config } from './core/config';
+import { storageService } from './modules/storage/storage.service';
 import { AppModule } from './nest/app.module';
 import { GlobalHttpExceptionFilter } from './nest/common/http-exception.filter';
 
@@ -36,8 +38,15 @@ export async function createApp(
   expressApp.use(express.urlencoded({ extended: true, limit: '50mb' }));
   expressApp.use(openTelemetryMiddleware);
 
-  // Static serving for S3-compatible media uploads & Expo assets
-  expressApp.use('/uploads', express.static(path.join(process.cwd(), 'public', 'uploads')));
+  // Production fails fast if durable S3 object storage is not configured
+  if (!config.isDev) {
+    storageService.assertDurableStorageForProduction();
+  }
+
+  // Local /public/uploads static serving is permitted ONLY in dev/test environments
+  if (config.isDev) {
+    expressApp.use('/uploads', express.static(path.join(process.cwd(), 'public', 'uploads')));
+  }
   expressApp.use('/assets', express.static(path.join(process.cwd(), 'assets')));
 
   // Expo Go Mobile Manifest Handler

@@ -22,6 +22,13 @@
       "when": 1791284423704,
       "tag": "0002_align_existing_tables_with_erd",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791370800000,
+      "tag": "0003_global_geography_and_farms",
+      "breakpoints": true
     }
   ]
 }

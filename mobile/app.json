@@ -5,7 +5,7 @@
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -13,14 +13,21 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "pk.fasaldost.app"
+      "bundleIdentifier": "pk.fasaldost.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow FasalDost to access your camera to capture crop leaf photos for AI disease diagnosis.",
+        "NSPhotoLibraryUsageDescription": "Allow FasalDost to select crop leaf photos from your gallery for AI disease diagnosis."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "pk.fasaldost.app"
+      "package": "pk.fasaldost.app",
+      "permissions": [
+        "CAMERA"
+      ]
     },
     "updates": {
       "enabled": true,
@@ -28,7 +35,7 @@
       "fallbackToCacheTimeout": 0
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "plugins": [
       [

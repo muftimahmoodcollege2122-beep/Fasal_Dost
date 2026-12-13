@@ -3,30 +3,96 @@
 // NestJS System Health, OpenAPI Spec, AI Pipeline Status & Telemetry Endpoints
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Controller, Get, Header } from '@nestjs/common';
+import { Controller, Get, Header, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { buildApiEnvelope } from '../common/http-exception.filter';
+import { config } from '../../core/config';
 import { openApiSpecification } from '../../core/openapi';
 import { getTelemetryMetrics } from '../../core/telemetry';
 import { sentry } from '../../core/sentry';
 import { redisCache } from '../../core/redis';
 import { storageService } from '../../modules/storage/storage.service';
 import { aiOrchestrator } from '../../ai/ai.orchestrator';
+import { getDatabaseStatus, verifyDatabaseConnection } from '../../../src/db/index';
 
 @Controller('api')
 export class HealthNestController {
   @Get('health')
-  getHealth() {
+  async getHealth(@Res({ passthrough: true }) res?: Response) {
+    const isProduction = !config.isDev;
+    const dbMeta = getDatabaseStatus();
+    let dbCheck: {
+      mode: 'postgresql' | 'in-memory-dev';
+      connected: boolean;
+      latencyMs: number;
+      error?: string;
+    };
+
+    try {
+      dbCheck = await verifyDatabaseConnection();
+    } catch (err: any) {
+      dbCheck = {
+        mode: dbMeta.mode,
+        connected: false,
+        latencyMs: 0,
+        error: err?.message || 'Database check failed',
+      };
+    }
+
+    const redisStatus = redisCache.getDetailedStatus();
+    const storageStatus = storageService.getStorageStatus();
+    const aiPipeline = aiOrchestrator.getPipelineStatus();
+
+    const productionChecksPassed =
+      !isProduction ||
+      (dbCheck.mode === 'postgresql' &&
+        dbCheck.connected &&
+        redisStatus.distributedSafe &&
+        storageStatus.durable);
+
+    const healthy = isProduction ? productionChecksPassed : dbCheck.connected;
+
+    if (!healthy && res) {
+      res.status(503);
+    }
+
+    const dbLabel =
+      dbCheck.mode === 'postgresql'
+        ? dbCheck.connected
+          ? 'PostgreSQL (Connected)'
+          : `PostgreSQL (Disconnected: ${dbCheck.error || 'unavailable'})`
+        : 'In-Memory Drizzle Store (Dev/Test Only)';
+
+    const cacheLabel =
+      redisStatus.mode === 'redis'
+        ? 'Redis (Connected)'
+        : redisStatus.mode === 'unavailable-production'
+          ? 'Redis (Unavailable in Production)'
+          : 'In-Memory Cache (Dev/Test Only)';
+
+    const storageLabel =
+      storageStatus.mode === 's3-cloud'
+        ? 'S3-Compatible Object Storage (Cloud)'
+        : storageStatus.mode === 'misconfigured-production'
+          ? 'S3-Compatible Object Storage (Missing in Production)'
+          : 'Local /public/uploads (Dev/Test Only)';
+
     return buildApiEnvelope({
-      status: 'healthy',
+      status: healthy ? 'healthy' : 'unhealthy',
+      environment: config.nodeEnv,
       service: 'FasalDost NestJS Backend',
       version: '2.0.0',
       framework: 'TypeScript + NestJS',
-      database: 'PostgreSQL (Drizzle ORM)',
-      cache: redisCache.getBackendMode() === 'redis' ? 'Redis (Connected)' : 'Redis (Memory Fallback)',
-      storage: storageService.isS3Configured()
-        ? 'S3-Compatible Object Storage (Cloud)'
-        : 'S3-Compatible Object Storage (Local Fallback)',
-      aiOrchestration: aiOrchestrator.getPipelineStatus(),
+      database: dbLabel,
+      cache: cacheLabel,
+      storage: storageLabel,
+      productionReadiness: {
+        isProduction,
+        postgresqlCanonical: dbCheck.mode === 'postgresql' && dbCheck.connected,
+        redisDistributedReady: redisStatus.distributedSafe,
+        durableStorageReady: storageStatus.durable,
+      },
+      aiOrchestration: aiPipeline,
       telemetry: 'OpenTelemetry + Sentry',
       contract: 'REST + OpenAPI 3.1.0',
       modules: ['auth', 'diagnostics', 'farmers', 'advisory', 'storage', 'search', 'ai'],

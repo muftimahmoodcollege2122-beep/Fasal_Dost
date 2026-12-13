@@ -1,20 +1,25 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // mobile/screens/SplashScreen.tsx
-// Minimalist launch splash screen (Clean Monochrome Black & White)
+// Minimalist launch splash screen (Clean Monochrome Day/Night Theme)
 // Identical to src/screens/SplashScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Sprout } from 'lucide-react-native';
+import { Language, t } from '../utils/i18n';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function SplashScreen({
+  lang = 'en',
   onFinish,
   durationMs = 3000,
 }: {
+  lang?: Language;
   onFinish: () => void;
   durationMs?: number;
 }) {
+  const { palette } = useAppTheme();
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
 
@@ -44,16 +49,23 @@ export function SplashScreen({
   }, [durationMs, fadeAnim, onFinish, scaleAnim]);
 
   return (
-    <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+    <Animated.View
+      style={[
+        styles.container,
+        { backgroundColor: palette.bg, opacity: fadeAnim },
+      ]}
+    >
       <Animated.View style={[styles.centerWrap, { transform: [{ scale: scaleAnim }] }]}>
         <View style={styles.logoOuter}>
-          <View style={styles.logoGlow} />
-          <View style={styles.logoBox}>
-            <Sprout size={48} color="#ffffff" strokeWidth={2.2} />
+          <View style={[styles.logoGlow, { backgroundColor: palette.surfaceMuted }]} />
+          <View style={[styles.logoBox, { backgroundColor: palette.btnBg }]}>
+            <Sprout size={48} color={palette.btnText} strokeWidth={2.2} />
           </View>
         </View>
-        <Text style={styles.title}>FasalDost</Text>
-        <Text style={styles.subtitle}>Guardian of Your Harvest</Text>
+        <Text style={[styles.title, { color: palette.text }]}>{t('appName', lang)}</Text>
+        <Text style={[styles.subtitle, { color: palette.textMuted }]}>
+          {t('tagline', lang)}
+        </Text>
       </Animated.View>
     </Animated.View>
   );

@@ -33,6 +33,16 @@ const need = (k: string): string => {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function makePool(): Pool {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (databaseUrl) {
+    return new Pool({
+      connectionString: databaseUrl,
+      max: 1, // one connection => advisory lock and migrations share a session
+      connectionTimeoutMillis: 10000,
+      ...(process.env.SQL_SSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}),
+    });
+  }
+
   const user = process.env.SQL_ADMIN_USER || need('SQL_USER');
   const password = process.env.SQL_ADMIN_PASSWORD || need('SQL_PASSWORD');
   return new Pool({

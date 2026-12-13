@@ -4,7 +4,7 @@
 // Mirrors src/utils/store.ts identically
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Language } from './i18n';
+import { Language, normalizeLanguage } from './i18n';
 import { mobileApi, getMobileUserUid, setMobileUserUid } from './api';
 
 interface ImageStore {
@@ -31,10 +31,11 @@ export const clearImage = () => {
 
 let _lang: Language = 'en';
 export const setLang = (lang: Language) => {
-  _lang = lang;
+  const norm = normalizeLanguage(lang);
+  _lang = norm;
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('fd_lang', lang);
+      localStorage.setItem('fd_lang', norm);
     }
   } catch {}
 };
@@ -42,14 +43,40 @@ export const setLang = (lang: Language) => {
 export const getLang = (): Language => {
   try {
     if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem('fd_lang') as Language;
-      if (saved && ['en', 'ur', 'zh', 'hi', 'es', 'ar'].includes(saved)) {
-        _lang = saved;
-        return saved;
+      const saved = localStorage.getItem('fd_lang');
+      if (saved) {
+        const norm = normalizeLanguage(saved);
+        _lang = norm;
+        return norm;
       }
     }
   } catch {}
   return _lang;
+};
+
+export type ThemeMode = 'light' | 'dark';
+let _themeMode: ThemeMode = 'light';
+
+export const setThemeMode = (mode: ThemeMode) => {
+  _themeMode = mode === 'dark' ? 'dark' : 'light';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('fd_theme_mode', _themeMode);
+    }
+  } catch {}
+};
+
+export const getThemeMode = (): ThemeMode => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('fd_theme_mode');
+      if (saved === 'dark' || saved === 'light') {
+        _themeMode = saved;
+        return saved;
+      }
+    }
+  } catch {}
+  return _themeMode;
 };
 
 export const getFarmerUniqueId = async (): Promise<string> => {
@@ -71,7 +98,11 @@ export interface FarmerProfile {
   phone: string;
   email?: string;
   profilePhotoUrl?: string;
-  province: string;
+  countryCode?: string | null;
+  residenceLabel?: string | null;
+  locationSkipped?: boolean;
+  preferredLanguage?: Language;
+  province?: string;
   division?: string;
   district?: string;
   tehsil?: string;
@@ -99,13 +130,17 @@ export const saveFarmerProfile = async (profile: FarmerProfile): Promise<boolean
       phoneNumber: profile.phone,
       email: profile.email,
       profilePhotoUrl: profile.profilePhotoUrl,
-      province: profile.province,
-      division: profile.division,
-      district: profile.district,
-      tehsil: profile.tehsil,
-      village: profile.village,
-      landSizeAcres: profile.landSize,
-      primaryCrops: profile.crops,
+      countryCode: profile.countryCode ?? null,
+      residenceLabel: profile.residenceLabel ?? null,
+      locationSkipped: Boolean(profile.locationSkipped),
+      preferredLanguage: profile.preferredLanguage || getLang(),
+      province: profile.province ?? null,
+      division: profile.division ?? null,
+      district: profile.district ?? null,
+      tehsil: profile.tehsil ?? null,
+      village: profile.village ?? null,
+      landSizeAcres: profile.landSize ?? null,
+      primaryCrops: profile.crops || [],
     });
     return true;
   } catch (e) {
@@ -131,6 +166,10 @@ export const getFarmerProfile = async (): Promise<FarmerProfile | null> => {
       phone: res.phoneNumber || '',
       email: res.email || _registeredEmail || '',
       profilePhotoUrl: res.profilePhotoUrl || '',
+      countryCode: res.countryCode ?? _profileCache?.countryCode ?? null,
+      residenceLabel: res.residenceLabel ?? _profileCache?.residenceLabel ?? null,
+      locationSkipped: Boolean(res.locationSkipped),
+      preferredLanguage: res.preferredLanguage ? normalizeLanguage(res.preferredLanguage) : getLang(),
       province: res.province || '',
       division: res.division || '',
       district: res.district || '',
@@ -155,7 +194,7 @@ export const getFarmerProfile = async (): Promise<FarmerProfile | null> => {
 
 export const isProfileComplete = async (): Promise<boolean> => {
   const p = await getFarmerProfile();
-  return !!(p && p.name && p.name.trim() && p.province && p.province.trim());
+  return !!(p && p.name && p.name.trim());
 };
 
 export interface DiseaseInfo {
@@ -219,17 +258,32 @@ export const getHistory = async (): Promise<HistoryItem[]> => {
         scanCode: item.scanCode,
         image_quality: item.image_quality,
         crop_detected_en: item.crop_detected_en,
+        crop_detected_ur: item.crop_detected_ur,
+        crop_detected_localized: item.crop_detected_localized,
         overall_confidence: item.overall_confidence,
         is_healthy: item.is_healthy,
         prevention_en: item.prevention_en,
+        prevention_ur: item.prevention_ur,
+        prevention_localized: item.prevention_localized,
+        language: item.language || 'en',
         diseases: (item.diseases || []).map((d: any) => ({
           disease_name_en: d.disease_name_en,
+          disease_name_ur: d.disease_name_ur,
+          disease_name_localized: d.disease_name_localized,
           severity: d.severity,
           confidence: d.confidence,
           description_en: d.description_en,
+          description_ur: d.description_ur,
+          description_localized: d.description_localized,
           symptoms_en: d.symptoms_en,
+          symptoms_ur: d.symptoms_ur,
+          symptoms_localized: d.symptoms_localized,
           treatment_en: d.treatment_en,
+          treatment_ur: d.treatment_ur,
+          treatment_localized: d.treatment_localized,
           urgency_en: d.urgency_en,
+          urgency_ur: d.urgency_ur,
+          urgency_localized: d.urgency_localized,
         })),
       },
     }));

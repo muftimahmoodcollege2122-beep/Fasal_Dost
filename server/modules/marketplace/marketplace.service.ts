@@ -149,7 +149,7 @@ export class MarketplaceService implements IMarketplaceModule {
           sellerId: dto.sellerId,
           farmerName: dto.farmerName,
           farmerPhone: dto.farmerPhone,
-          province: dto.province || 'Punjab',
+          province: dto.province || 'General',
           district: dto.district || 'General',
           tehsil: dto.tehsil || null,
           village: dto.village || null,

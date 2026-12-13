@@ -26,8 +26,9 @@ import {
   Info,
   ChevronRight,
 } from 'lucide-react-native';
-import { Language, t, PROVINCES, CROPS } from '../utils/i18n';
+import { Language, t, getLocalizedCrops, getLocalizedCropName } from '../utils/i18n';
 import { saveFarmerProfile, getFarmerProfile } from '../utils/store';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function FarmerProfileScreen({
   lang,
@@ -42,6 +43,7 @@ export function FarmerProfileScreen({
   onBack: () => void;
   onSignOut?: () => void;
 }) {
+  const { palette } = useAppTheme();
   const [currentStep, setCurrentStep] = useState(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -80,10 +82,6 @@ export function FarmerProfileScreen({
     if (currentStep === 1) {
       if (!name.trim()) {
         setValidationError(t('nameRequired', lang));
-        return;
-      }
-      if (!province) {
-        setValidationError(t('provinceRequired', lang));
         return;
       }
     }
@@ -131,48 +129,67 @@ export function FarmerProfileScreen({
   };
 
   const steps = [
-    { icon: User, en: 'Personal Info' },
-    { icon: MapPin, en: 'Your Location' },
-    { icon: Sprout, en: 'Land & Crops' },
+    { icon: User, label: t('stepPersonalInfo', lang) },
+    { icon: MapPin, label: t('stepYourLocation', lang) },
+    { icon: Sprout, label: t('stepLandCrops', lang) },
   ];
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
       {/* Header matching Web */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: palette.border }]}>
         {!isOnboarding || currentStep > 1 ? (
-          <TouchableOpacity style={styles.headerBtn} onPress={goPrev}>
-            <ArrowLeft size={16} color="#334155" />
+          <TouchableOpacity
+            style={[styles.headerBtn, { backgroundColor: palette.bg, borderColor: palette.border }]}
+            onPress={goPrev}
+          >
+            <ArrowLeft size={16} color={palette.iconColor} />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
         )}
 
         <View style={styles.headerTitleRow}>
-          <User size={16} color="#1e293b" />
-          <Text style={styles.headerTitle}>{t('farmerProfile', lang)}</Text>
+          <User size={16} color={palette.iconColor} />
+          <Text style={[styles.headerTitle, { color: palette.text }]}>
+            {t('farmerProfile', lang)}
+          </Text>
         </View>
 
         <TouchableOpacity
-          style={styles.headerBtn}
+          style={[styles.headerBtn, { backgroundColor: palette.bg, borderColor: palette.border }]}
           onPress={() => onNavigate('Settings')}
         >
-          <Settings size={16} color="#334155" />
+          <Settings size={16} color={palette.iconColor} />
         </TouchableOpacity>
       </View>
 
       {/* Welcome Banner */}
       {isOnboarding && (
-        <View style={styles.welcomeCard}>
-          <View style={styles.welcomeIconBox}>
-            <Sprout size={24} color="#1e293b" />
+        <View
+          style={[
+            styles.welcomeCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <View
+            style={[
+              styles.welcomeIconBox,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <Sprout size={24} color={palette.iconColor} />
           </View>
-          <Text style={styles.welcomeTitle}>{t('welcomeTitle', lang)}</Text>
-          <Text style={styles.welcomeDesc}>{t('welcomeDesc', lang)}</Text>
+          <Text style={[styles.welcomeTitle, { color: palette.text }]}>
+            {t('welcomeTitle', lang)}
+          </Text>
+          <Text style={[styles.welcomeDesc, { color: palette.textMuted }]}>
+            {t('welcomeDesc', lang)}
+          </Text>
         </View>
       )}
 
@@ -189,18 +206,25 @@ export function FarmerProfileScreen({
               <View
                 style={[
                   styles.stepCircle,
-                  isActive && styles.stepCircleActive,
-                  isDone && styles.stepCircleDone,
+                  { backgroundColor: palette.bg, borderColor: palette.border },
+                  isActive && { borderColor: palette.btnBg, backgroundColor: palette.btnBg },
+                  isDone && { borderColor: palette.borderStrong, backgroundColor: palette.surfaceMuted },
                 ]}
               >
                 {isDone ? (
-                  <Check size={16} color="#1e293b" />
+                  <Check size={16} color={palette.iconColor} />
                 ) : (
-                  <IconComp size={16} color={isActive ? '#ffffff' : '#94a3b8'} />
+                  <IconComp size={16} color={isActive ? palette.btnText : palette.textMuted} />
                 )}
               </View>
-              <Text style={[styles.stepLabel, isActive && styles.stepLabelActive]}>
-                {s.en}
+              <Text
+                style={[
+                  styles.stepLabel,
+                  { color: isActive ? palette.text : palette.textMuted },
+                  isActive && styles.stepLabelActive,
+                ]}
+              >
+                {s.label}
               </Text>
             </View>
           );
@@ -208,105 +232,159 @@ export function FarmerProfileScreen({
       </View>
 
       {validationError ? (
-        <View style={styles.errorBanner}>
-          <AlertCircle size={16} color="#0f172a" />
-          <Text style={styles.errorText}>{validationError}</Text>
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: palette.surfaceMuted, borderColor: palette.borderStrong },
+          ]}
+        >
+          <AlertCircle size={16} color={palette.iconColor} />
+          <Text style={[styles.errorText, { color: palette.text }]}>{validationError}</Text>
         </View>
       ) : null}
 
       {savedSuccess ? (
-        <View style={styles.successBanner}>
-          <CheckCircle2 size={16} color="#ffffff" />
-          <Text style={styles.successText}>{t('profileSaved', lang)}</Text>
+        <View style={[styles.successBanner, { backgroundColor: palette.btnBg }]}>
+          <CheckCircle2 size={16} color={palette.btnText} />
+          <Text style={[styles.successText, { color: palette.btnText }]}>
+            {t('profileSaved', lang)}
+          </Text>
         </View>
       ) : null}
 
       {/* Step 1: Personal Info */}
       {currentStep === 1 && (
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bg, borderColor: palette.border },
+          ]}
+        >
           <View>
             <View style={styles.labelRow}>
-              <User size={14} color="#334155" />
-              <Text style={styles.label}>{t('farmerName', lang)} *</Text>
+              <User size={14} color={palette.textSecondary} />
+              <Text style={[styles.label, { color: palette.text }]}>{t('farmerName', lang)} *</Text>
             </View>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
               value={name}
               onChangeText={setName}
               placeholder={t('namePH', lang)}
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={palette.textMuted}
             />
           </View>
 
           <View>
             <View style={styles.labelRow}>
-              <Phone size={14} color="#334155" />
-              <Text style={styles.label}>{t('farmerPhone', lang)}</Text>
+              <Phone size={14} color={palette.textSecondary} />
+              <Text style={[styles.label, { color: palette.text }]}>{t('farmerPhone', lang)}</Text>
             </View>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
               keyboardType="phone-pad"
               value={phone}
               onChangeText={setPhone}
               placeholder={t('phonePH', lang)}
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={palette.textMuted}
             />
           </View>
 
           <View>
             <View style={styles.labelRow}>
-              <MapPin size={14} color="#334155" />
-              <Text style={styles.label}>{t('farmerProvince', lang)} *</Text>
+              <MapPin size={14} color={palette.textSecondary} />
+              <Text style={[styles.label, { color: palette.text }]}>
+                {t('regionFullLabel', lang)}
+              </Text>
             </View>
-            <View style={styles.twoColGrid}>
-              {PROVINCES.map((prov) => {
-                const selected = province === prov;
-                return (
-                  <TouchableOpacity
-                    key={prov}
-                    style={[styles.provBtn, selected && styles.provBtnSelected]}
-                    onPress={() => setProvince(prov)}
-                  >
-                    <Text style={[styles.provText, selected && styles.textWhite]}>
-                      {prov}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
+              value={province}
+              onChangeText={setProvince}
+              placeholder={t('regionFullPH', lang)}
+              placeholderTextColor={palette.textMuted}
+            />
           </View>
         </View>
       )}
 
       {/* Step 2: Location */}
       {currentStep === 2 && (
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bg, borderColor: palette.border },
+          ]}
+        >
           <View>
-            <Text style={styles.label}>{t('farmerDistrict', lang)}</Text>
+            <Text style={[styles.label, { color: palette.text }]}>
+              {t('cityDistrictFullLabel', lang)}
+            </Text>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
               value={district}
               onChangeText={setDistrict}
-              placeholder={t('districtPH', lang)}
-              placeholderTextColor="#94a3b8"
+              placeholder={t('cityDistrictFullPH', lang)}
+              placeholderTextColor={palette.textMuted}
             />
           </View>
 
           <View>
-            <Text style={styles.label}>{t('farmerTehsil', lang)}</Text>
+            <Text style={[styles.label, { color: palette.text }]}>
+              {t('areaMunicipalityLabel', lang)}
+            </Text>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
               value={tehsil}
               onChangeText={setTehsil}
-              placeholder={t('tehsilPH', lang)}
-              placeholderTextColor="#94a3b8"
+              placeholder={t('areaPH', lang)}
+              placeholderTextColor={palette.textMuted}
             />
           </View>
 
-          <View style={styles.infoNote}>
-            <Info size={16} color="#94a3b8" style={{ marginTop: 2 }} />
-            <Text style={styles.infoNoteText}>
-              Accurate location information enables hyper-localized disease alerts and personalized crop advisories.
+          <View
+            style={[
+              styles.infoNote,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <Info size={16} color={palette.textMuted} style={{ marginTop: 2 }} />
+            <Text style={[styles.infoNoteText, { color: palette.textMuted }]}>
+              {t('locationAccuracyNote', lang)}
             </Text>
           </View>
         </View>
@@ -315,41 +393,71 @@ export function FarmerProfileScreen({
       {/* Step 3: Land & Crops */}
       {currentStep === 3 && (
         <View style={{ gap: 14 }}>
-          <View style={styles.card}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
             <View>
-              <Text style={styles.label}>{t('farmerLand', lang)}</Text>
+              <Text style={[styles.label, { color: palette.text }]}>
+                {t('farmerLand', lang)}
+              </Text>
               <View style={styles.acresRow}>
                 <TextInput
-                  style={[styles.input, { flex: 1, paddingRight: 60 }]}
+                  style={[
+                    styles.input,
+                    {
+                      flex: 1,
+                      paddingRight: 60,
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.text,
+                    },
+                  ]}
                   keyboardType="numeric"
                   value={landSize}
                   onChangeText={setLandSize}
                   placeholder={t('landPH', lang)}
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={palette.textMuted}
                 />
-                <Text style={styles.acresSuffix}>Acres</Text>
+                <Text style={[styles.acresSuffix, { color: palette.textMuted }]}>
+                  {t('acresUnit', lang)}
+                </Text>
               </View>
             </View>
 
             <View>
               <View style={styles.labelRow}>
-                <Sprout size={14} color="#334155" />
-                <Text style={styles.label}>{t('farmerCrops', lang)}</Text>
+                <Sprout size={14} color={palette.textSecondary} />
+                <Text style={[styles.label, { color: palette.text }]}>
+                  {t('farmerCrops', lang)}
+                </Text>
               </View>
-              <Text style={styles.cropsSubHint}>
-                Select one or more cultivated crops
+              <Text style={[styles.cropsSubHint, { color: palette.textMuted }]}>
+                {t('selectCropsHint', lang)}
               </Text>
               <View style={styles.threeColGrid}>
-                {CROPS.map((crop) => {
+                {getLocalizedCrops(lang).map((crop) => {
                   const selected = selectedCrops.includes(crop.en);
                   return (
                     <TouchableOpacity
                       key={crop.en}
-                      style={[styles.cropChip, selected && styles.cropChipSelected]}
+                      style={[
+                        styles.cropChip,
+                        { backgroundColor: palette.surface, borderColor: palette.border },
+                        selected && {
+                          borderColor: palette.btnBg,
+                          backgroundColor: palette.btnBg,
+                        },
+                      ]}
                       onPress={() => toggleCrop(crop.en)}
                     >
                       <Text
-                        style={[styles.cropChipText, selected && styles.textWhite]}
+                        style={[
+                          styles.cropChipText,
+                          { color: selected ? palette.btnText : palette.textSecondary },
+                        ]}
                         numberOfLines={1}
                       >
                         {crop.name || crop.en}
@@ -361,41 +469,60 @@ export function FarmerProfileScreen({
             </View>
           </View>
 
-          <View style={styles.summaryCard}>
+          <View
+            style={[
+              styles.summaryCard,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
             <View style={styles.summaryTitleRow}>
-              <CheckCircle2 size={16} color="#1e293b" />
-              <Text style={styles.summaryTitle}>Profile Summary</Text>
+              <CheckCircle2 size={16} color={palette.iconColor} />
+              <Text style={[styles.summaryTitle, { color: palette.text }]}>
+                {t('profileSummaryTitle', lang)}
+              </Text>
             </View>
-            <Text style={styles.summaryText}>
-              <Text style={styles.summaryBold}>Name: </Text>
+            <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+              <Text style={[styles.summaryBold, { color: palette.text }]}>
+                {t('summaryName', lang)}{' '}
+              </Text>
               {name || '—'}
             </Text>
             {phone ? (
-              <Text style={styles.summaryText}>
-                <Text style={styles.summaryBold}>Phone: </Text>
+              <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+                <Text style={[styles.summaryBold, { color: palette.text }]}>
+                  {t('summaryPhone', lang)}{' '}
+                </Text>
                 {phone}
               </Text>
             ) : null}
-            <Text style={styles.summaryText}>
-              <Text style={styles.summaryBold}>Province: </Text>
+            <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+              <Text style={[styles.summaryBold, { color: palette.text }]}>
+                {t('summaryRegion', lang)}{' '}
+              </Text>
               {province || '—'}
             </Text>
             {district ? (
-              <Text style={styles.summaryText}>
-                <Text style={styles.summaryBold}>District: </Text>
+              <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+                <Text style={[styles.summaryBold, { color: palette.text }]}>
+                  {t('summaryCityDistrict', lang)}{' '}
+                </Text>
                 {district}
               </Text>
             ) : null}
             {landSize ? (
-              <Text style={styles.summaryText}>
-                <Text style={styles.summaryBold}>Land: </Text>
-                {landSize} Acres
+              <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+                <Text style={[styles.summaryBold, { color: palette.text }]}>
+                  {t('summaryLand', lang)}{' '}
+                </Text>
+                {landSize} {t('acresUnit', lang)}
               </Text>
             ) : null}
             {selectedCrops.length > 0 ? (
-              <Text style={styles.summaryText}>
-                <Text style={styles.summaryBold}>Crops: </Text>
-                {selectedCrops.join(', ')}
+              <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+                <Text style={[styles.summaryBold, { color: palette.text }]}>
+                  {t('summaryCrops', lang)}{' '}
+                </Text>
+                {selectedCrops.map((c) => getLocalizedCropName(c, lang)).join(', ')}
               </Text>
             ) : null}
           </View>
@@ -405,22 +532,35 @@ export function FarmerProfileScreen({
       {/* Next / Save Button */}
       <View style={styles.btnWrap}>
         {currentStep < 3 ? (
-          <TouchableOpacity style={styles.primaryBtn} onPress={goNext}>
-            <Text style={styles.primaryBtnText}>Next</Text>
-            <ChevronRight size={16} color="#ffffff" />
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: palette.btnBg }]}
+            onPress={goNext}
+          >
+            <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+              {t('nextBtn', lang)}
+            </Text>
+            <ChevronRight size={16} color={palette.btnText} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[styles.primaryBtn, saving && { opacity: 0.5 }]}
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: palette.btnBg },
+              saving && { opacity: 0.5 },
+            ]}
             onPress={handleSave}
             disabled={saving}
           >
             {saving ? (
-              <Text style={styles.primaryBtnText}>Saving profile...</Text>
+              <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                {t('savingProfileMsg', lang)}
+              </Text>
             ) : (
               <View style={styles.btnInner}>
-                <CheckCircle2 size={16} color="#ffffff" />
-                <Text style={styles.primaryBtnText}>{t('saveProfile', lang)}</Text>
+                <CheckCircle2 size={16} color={palette.btnText} />
+                <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                  {t('saveProfile', lang)}
+                </Text>
               </View>
             )}
           </TouchableOpacity>
@@ -428,9 +568,11 @@ export function FarmerProfileScreen({
       </View>
 
       {!isOnboarding && onSignOut ? (
-        <View style={styles.signOutWrap}>
+        <View style={[styles.signOutWrap, { borderTopColor: palette.border }]}>
           <TouchableOpacity onPress={onSignOut}>
-            <Text style={styles.signOutText}>Sign Out of Account</Text>
+            <Text style={[styles.signOutText, { color: palette.textSecondary }]}>
+              {t('signOutAccount', lang)}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}

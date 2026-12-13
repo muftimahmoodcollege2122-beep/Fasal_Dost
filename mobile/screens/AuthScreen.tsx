@@ -28,21 +28,27 @@ import {
   LogIn,
   Send,
 } from 'lucide-react-native';
+import { Language, t } from '../utils/i18n';
 import { mobileApi } from '../utils/api';
+import { signInWithGoogle } from '../utils/firebase';
 import {
   getFarmerProfile,
   saveFarmerProfile,
   setFarmerUniqueId,
   setRegisteredEmail,
 } from '../utils/store';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function AuthScreen({
+  lang = 'en',
   onSuccess,
   onSkip,
 }: {
+  lang?: Language;
   onSuccess: () => void;
   onSkip?: () => void;
 }) {
+  const { palette } = useAppTheme();
   const [mode, setMode] = useState<'register' | 'signin'>('register');
 
   // Registration Form Fields
@@ -65,6 +71,7 @@ export function AuthScreen({
 
   // UI Status
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
@@ -83,23 +90,23 @@ export function AuthScreen({
     setInfoMsg('');
 
     if (!firstName.trim()) {
-      setErrorMsg('Please enter your first name');
+      setErrorMsg(t('errFirstName', lang));
       return;
     }
     if (!lastName.trim()) {
-      setErrorMsg('Please enter your last name');
+      setErrorMsg(t('errLastName', lang));
       return;
     }
     if (!regEmail.trim() || !regEmail.includes('@')) {
-      setErrorMsg('Please enter a valid email address');
+      setErrorMsg(t('errEmail', lang));
       return;
     }
     if (!regPhone.trim()) {
-      setErrorMsg('Please enter your mobile phone number');
+      setErrorMsg(t('errPhone', lang));
       return;
     }
     if (!regPassword || regPassword.length < 6) {
-      setErrorMsg('Password must be at least 6 characters');
+      setErrorMsg(t('errPassword', lang));
       return;
     }
 
@@ -111,11 +118,9 @@ export function AuthScreen({
       await mobileApi.auth.sendEmailOtp(regEmail.trim(), fullName);
       setIsVerifyingOtp(true);
       setResendTimer(60);
-      setInfoMsg(
-        `A 6-digit verification code has been sent to ${regEmail.trim()}. Please check your email inbox.`
-      );
+      setInfoMsg(t('infoOtpSent', lang));
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to send verification code to email.');
+      setErrorMsg(err?.message || t('errSendOtp', lang));
     } finally {
       setLoading(false);
     }
@@ -127,7 +132,7 @@ export function AuthScreen({
 
     const cleanCode = enteredOtp.trim().replace(/\D/g, '');
     if (!cleanCode || cleanCode.length !== 6) {
-      setErrorMsg('Please enter the exact 6-digit verification code sent to your email.');
+      setErrorMsg(t('errOtpCode', lang));
       return;
     }
 
@@ -155,16 +160,16 @@ export function AuthScreen({
         name: fullName,
         phone: regPhone.trim(),
         email: regEmail.trim(),
-        province: 'Punjab',
+        preferredLanguage: lang,
         savedAt: new Date().toISOString(),
       });
 
-      setInfoMsg('Email verified and account registered successfully!');
+      setInfoMsg(t('infoAccountVerified', lang));
       setTimeout(() => {
         onSuccess();
       }, 450);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Invalid or expired verification code. Please check your email.');
+      setErrorMsg(err?.message || t('errOtpVerify', lang));
     } finally {
       setLoading(false);
     }
@@ -175,20 +180,18 @@ export function AuthScreen({
     setInfoMsg('');
 
     if (!loginEmail.trim()) {
-      setErrorMsg('Please enter your email address');
+      setErrorMsg(t('errEmail', lang));
       return;
     }
 
     if (isForgotPassword) {
-      setInfoMsg(
-        'If an account exists with this email, password reset instructions were dispatched.'
-      );
+      setInfoMsg(t('errResetGeneric', lang));
       setIsForgotPassword(false);
       return;
     }
 
     if (!loginPassword) {
-      setErrorMsg('Please enter your password');
+      setErrorMsg(t('errEnterPassword', lang));
       return;
     }
 
@@ -203,32 +206,56 @@ export function AuthScreen({
           name: dbUser.displayName || existing?.name || 'Farmer',
           phone: dbUser.phone || existing?.phone || '',
           email: loginEmail.trim(),
-          province: existing?.province || 'Punjab',
+          preferredLanguage: existing?.preferredLanguage || lang,
           savedAt: new Date().toISOString(),
         });
         onSuccess();
       } else {
-        setErrorMsg('Invalid email or password. Please verify your credentials.');
+        setErrorMsg(t('errInvalidCreds', lang));
       }
     } catch (err: any) {
-      setErrorMsg(
-        err?.message || 'Incorrect email or password. Please verify your credentials.'
-      );
+      setErrorMsg(err?.message || t('errInvalidCreds', lang));
     } finally {
       setLoading(false);
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setErrorMsg('');
+    setInfoMsg('');
+    setGoogleLoading(true);
+    try {
+      const user = await signInWithGoogle();
+      if (user) {
+        setFarmerUniqueId(user.uid);
+        if (user.email) setRegisteredEmail(user.email);
+        const existing = await getFarmerProfile();
+        await saveFarmerProfile({
+          name: user.displayName || existing?.name || 'Farmer',
+          phone: user.phoneNumber || existing?.phone || '',
+          email: user.email || existing?.email || '',
+          preferredLanguage: existing?.preferredLanguage || lang,
+          savedAt: new Date().toISOString(),
+        });
+        onSuccess();
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('errGoogleFail', lang));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.contentContainer}
       keyboardShouldPersistTaps="handled"
     >
       <View>
         {isVerifyingOtp && mode === 'register' && (
           <TouchableOpacity
-            style={styles.backBtn}
+            style={[styles.backBtn, { backgroundColor: palette.bg, borderColor: palette.border }]}
             onPress={() => {
               setIsVerifyingOtp(false);
               setEnteredOtp('');
@@ -236,23 +263,30 @@ export function AuthScreen({
               setInfoMsg('');
             }}
           >
-            <ArrowLeft size={16} color="#334155" />
+            <ArrowLeft size={16} color={palette.iconColor} />
           </TouchableOpacity>
         )}
 
         {/* Brand Header */}
         <View style={styles.brandBlock}>
-          <View style={styles.logoBox}>
-            <Sprout size={28} color="#ffffff" />
+          <View style={[styles.logoBox, { backgroundColor: palette.btnBg }]}>
+            <Sprout size={28} color={palette.btnText} />
           </View>
-          <Text style={styles.brandTitle}>FasalDost</Text>
-          <Text style={styles.brandSub}>Crop Disease Diagnostics</Text>
+          <Text style={[styles.brandTitle, { color: palette.text }]}>{t('appName', lang)}</Text>
+          <Text style={[styles.brandSub, { color: palette.textMuted }]}>
+            {t('authSubtitle', lang)}
+          </Text>
         </View>
 
         {/* Mode Toggle Tabs */}
-        <View style={styles.tabBar}>
+        <View
+          style={[
+            styles.tabBar,
+            { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+          ]}
+        >
           <TouchableOpacity
-            style={[styles.tabBtn, mode === 'register' && styles.tabBtnActive]}
+            style={[styles.tabBtn, mode === 'register' && { backgroundColor: palette.bg }]}
             onPress={() => {
               setMode('register');
               setIsVerifyingOtp(false);
@@ -260,14 +294,22 @@ export function AuthScreen({
               setInfoMsg('');
             }}
           >
-            <UserPlus size={14} color={mode === 'register' ? '#0f172a' : '#64748b'} />
-            <Text style={[styles.tabText, mode === 'register' && styles.tabTextActive]}>
-              Registration
+            <UserPlus
+              size={14}
+              color={mode === 'register' ? palette.text : palette.textMuted}
+            />
+            <Text
+              style={[
+                styles.tabText,
+                { color: mode === 'register' ? palette.text : palette.textMuted },
+              ]}
+            >
+              {t('registrationTab', lang)}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabBtn, mode === 'signin' && styles.tabBtnActive]}
+            style={[styles.tabBtn, mode === 'signin' && { backgroundColor: palette.bg }]}
             onPress={() => {
               setMode('signin');
               setIsForgotPassword(false);
@@ -275,26 +317,41 @@ export function AuthScreen({
               setInfoMsg('');
             }}
           >
-            <LogIn size={14} color={mode === 'signin' ? '#0f172a' : '#64748b'} />
-            <Text style={[styles.tabText, mode === 'signin' && styles.tabTextActive]}>
-              Sign In
+            <LogIn size={14} color={mode === 'signin' ? palette.text : palette.textMuted} />
+            <Text
+              style={[
+                styles.tabText,
+                { color: mode === 'signin' ? palette.text : palette.textMuted },
+              ]}
+            >
+              {t('signInTab', lang)}
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Error Banner */}
         {errorMsg ? (
-          <View style={styles.errorBanner}>
-            <AlertCircle size={16} color="#0f172a" />
-            <Text style={styles.alertText}>{errorMsg}</Text>
+          <View
+            style={[
+              styles.errorBanner,
+              { backgroundColor: palette.surfaceMuted, borderColor: palette.borderStrong },
+            ]}
+          >
+            <AlertCircle size={16} color={palette.iconColor} />
+            <Text style={[styles.alertText, { color: palette.text }]}>{errorMsg}</Text>
           </View>
         ) : null}
 
         {/* Info Banner */}
         {infoMsg ? (
-          <View style={styles.infoBanner}>
-            <CheckCircle2 size={16} color="#0f172a" />
-            <Text style={styles.alertText}>{infoMsg}</Text>
+          <View
+            style={[
+              styles.infoBanner,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <CheckCircle2 size={16} color={palette.iconColor} />
+            <Text style={[styles.alertText, { color: palette.text }]}>{infoMsg}</Text>
           </View>
         ) : null}
 
@@ -303,46 +360,78 @@ export function AuthScreen({
           <View style={styles.formSection}>
             <View style={styles.threeCol}>
               <View style={styles.colItem}>
-                <Text style={styles.smallLabel}>First Name *</Text>
+                <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+                  {t('firstNameLabel', lang)}
+                </Text>
                 <TextInput
-                  style={styles.smallInput}
-                  placeholder="First"
-                  placeholderTextColor="#94a3b8"
+                  style={[
+                    styles.smallInput,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.text,
+                    },
+                  ]}
+                  placeholder={t('firstNamePH', lang)}
+                  placeholderTextColor={palette.textMuted}
                   value={firstName}
                   onChangeText={setFirstName}
                 />
               </View>
               <View style={styles.colItem}>
-                <Text style={styles.smallLabel}>Middle Name</Text>
+                <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+                  {t('middleNameLabel', lang)}
+                </Text>
                 <TextInput
-                  style={styles.smallInput}
-                  placeholder="Middle"
-                  placeholderTextColor="#94a3b8"
+                  style={[
+                    styles.smallInput,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.text,
+                    },
+                  ]}
+                  placeholder={t('middleNamePH', lang)}
+                  placeholderTextColor={palette.textMuted}
                   value={middleName}
                   onChangeText={setMiddleName}
                 />
               </View>
               <View style={styles.colItem}>
-                <Text style={styles.smallLabel}>Last Name *</Text>
+                <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+                  {t('lastNameLabel', lang)}
+                </Text>
                 <TextInput
-                  style={styles.smallInput}
-                  placeholder="Last"
-                  placeholderTextColor="#94a3b8"
+                  style={[
+                    styles.smallInput,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      color: palette.text,
+                    },
+                  ]}
+                  placeholder={t('lastNamePH', lang)}
+                  placeholderTextColor={palette.textMuted}
                   value={lastName}
                   onChangeText={setLastName}
                 />
               </View>
             </View>
 
-            <Text style={styles.smallLabel}>
-              Email Address * (Real OTP code will be sent here)
+            <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+              {t('emailOtpLabel', lang)}
             </Text>
-            <View style={styles.inputRow}>
-              <Mail size={16} color="#94a3b8" style={styles.inputIcon} />
+            <View
+              style={[
+                styles.inputRow,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Mail size={16} color={palette.textMuted} style={styles.inputIcon} />
               <TextInput
-                style={styles.rowInput}
-                placeholder="farmer@example.com"
-                placeholderTextColor="#94a3b8"
+                style={[styles.rowInput, { color: palette.text }]}
+                placeholder={t('emailOtpPH', lang)}
+                placeholderTextColor={palette.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={regEmail}
@@ -350,26 +439,40 @@ export function AuthScreen({
               />
             </View>
 
-            <Text style={styles.smallLabel}>Phone Number *</Text>
-            <View style={styles.inputRow}>
-              <Phone size={16} color="#94a3b8" style={styles.inputIcon} />
+            <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+              {t('phoneReqLabel', lang)}
+            </Text>
+            <View
+              style={[
+                styles.inputRow,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Phone size={16} color={palette.textMuted} style={styles.inputIcon} />
               <TextInput
-                style={styles.rowInput}
-                placeholder="0300 1234567"
-                placeholderTextColor="#94a3b8"
+                style={[styles.rowInput, { color: palette.text }]}
+                placeholder={t('phonePH', lang)}
+                placeholderTextColor={palette.textMuted}
                 keyboardType="phone-pad"
                 value={regPhone}
                 onChangeText={setRegPhone}
               />
             </View>
 
-            <Text style={styles.smallLabel}>Password *</Text>
-            <View style={styles.inputRow}>
-              <Lock size={16} color="#94a3b8" style={styles.inputIcon} />
+            <Text style={[styles.smallLabel, { color: palette.textSecondary }]}>
+              {t('passwordReqLabel', lang)}
+            </Text>
+            <View
+              style={[
+                styles.inputRow,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Lock size={16} color={palette.textMuted} style={styles.inputIcon} />
               <TextInput
-                style={styles.rowInput}
-                placeholder="Min 6 characters"
-                placeholderTextColor="#94a3b8"
+                style={[styles.rowInput, { color: palette.text }]}
+                placeholder={t('passwordMinPH', lang)}
+                placeholderTextColor={palette.textMuted}
                 secureTextEntry
                 value={regPassword}
                 onChangeText={setRegPassword}
@@ -377,16 +480,18 @@ export function AuthScreen({
             </View>
 
             <TouchableOpacity
-              style={styles.primaryBtn}
+              style={[styles.primaryBtn, { backgroundColor: palette.btnBg }]}
               onPress={handleSendEmailOtp}
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={palette.btnText} />
               ) : (
                 <View style={styles.btnInner}>
-                  <Text style={styles.primaryBtnText}>Send Verification Code to Email</Text>
-                  <ArrowRight size={16} color="#ffffff" />
+                  <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                    {t('sendEmailCodeBtn', lang)}
+                  </Text>
+                  <ArrowRight size={16} color={palette.btnText} />
                 </View>
               )}
             </TouchableOpacity>
@@ -396,10 +501,15 @@ export function AuthScreen({
         {/* MODE 1 STEP 2: EMAIL OTP VERIFICATION */}
         {mode === 'register' && isVerifyingOtp && (
           <View style={styles.formSection}>
-            <View style={styles.emailSummary}>
+            <View
+              style={[
+                styles.emailSummary,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <Mail size={16} color="#0f172a" />
-                <Text style={styles.emailSummaryText} numberOfLines={1}>
+                <Mail size={16} color={palette.iconColor} />
+                <Text style={[styles.emailSummaryText, { color: palette.text }]} numberOfLines={1}>
                   {regEmail}
                 </Text>
               </View>
@@ -409,57 +519,80 @@ export function AuthScreen({
                   setEnteredOtp('');
                 }}
               >
-                <Text style={styles.changeLink}>Change</Text>
+                <Text style={[styles.changeLink, { color: palette.textSecondary }]}>
+                  {t('changeBtn', lang)}
+                </Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.dispatchCard}>
-              <CheckCircle2 size={16} color="#0f172a" style={{ marginTop: 2 }} />
+            <View
+              style={[
+                styles.dispatchCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <CheckCircle2 size={16} color={palette.iconColor} style={{ marginTop: 2 }} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.dispatchTitle}>Verification Code Dispatched</Text>
-                <Text style={styles.dispatchBody}>
-                  We have sent a 6-digit verification code to {regEmail}. Please check your email
-                  inbox and enter the code below.
+                <Text style={[styles.dispatchTitle, { color: palette.text }]}>
+                  {t('otpSentTitle', lang)}
+                </Text>
+                <Text style={[styles.dispatchBody, { color: palette.textSecondary }]}>
+                  {t('otpSentDescPrefix', lang)} {regEmail}. {t('otpSentDescSuffix', lang)}
                 </Text>
               </View>
             </View>
 
-            <Text style={styles.otpHeading}>Enter 6-Digit Code</Text>
+            <Text style={[styles.otpHeading, { color: palette.textSecondary }]}>
+              {t('enter6DigitLabel', lang)}
+            </Text>
             <TextInput
-              style={styles.otpInput}
+              style={[
+                styles.otpInput,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
               placeholder="• • • • • •"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={palette.textMuted}
               keyboardType="number-pad"
               maxLength={6}
               value={enteredOtp}
               onChangeText={(txt) => setEnteredOtp(txt.replace(/\D/g, ''))}
             />
-            <Text style={styles.otpHelper}>
-              Enter the 6-digit code to verify your email and complete registration.
+            <Text style={[styles.otpHelper, { color: palette.textMuted }]}>
+              {t('enter6DigitHint', lang)}
             </Text>
 
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
+                { backgroundColor: palette.btnBg },
                 (loading || enteredOtp.trim().length !== 6) && { opacity: 0.5 },
               ]}
               onPress={handleVerifyOtpAndRegister}
               disabled={loading || enteredOtp.trim().length !== 6}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={palette.btnText} />
               ) : (
                 <View style={styles.btnInner}>
-                  <ShieldCheck size={16} color="#ffffff" />
-                  <Text style={styles.primaryBtnText}>Verify & Complete Registration</Text>
+                  <ShieldCheck size={16} color={palette.btnText} />
+                  <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                    {t('verifyCompleteBtn', lang)}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
 
             <View style={styles.resendWrap}>
               {resendTimer > 0 ? (
-                <Text style={styles.resendWaitText}>
-                  Resend code in <Text style={styles.resendWaitBold}>{resendTimer}s</Text>
+                <Text style={[styles.resendWaitText, { color: palette.textMuted }]}>
+                  {t('resendIn', lang)}{' '}
+                  <Text style={[styles.resendWaitBold, { color: palette.text }]}>
+                    {resendTimer}s
+                  </Text>
                 </Text>
               ) : (
                 <TouchableOpacity
@@ -467,8 +600,10 @@ export function AuthScreen({
                   onPress={handleSendEmailOtp}
                   disabled={loading}
                 >
-                  <Send size={14} color="#0f172a" />
-                  <Text style={styles.resendBtnText}>Resend Verification Code</Text>
+                  <Send size={14} color={palette.iconColor} />
+                  <Text style={[styles.resendBtnText, { color: palette.text }]}>
+                    {t('resendCodeBtn', lang)}
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -478,13 +613,44 @@ export function AuthScreen({
         {/* MODE 2: SIGN IN */}
         {mode === 'signin' && (
           <View style={styles.formSection}>
-            <Text style={styles.fieldLabel}>Email Address</Text>
-            <View style={styles.inputRow}>
-              <Mail size={16} color="#94a3b8" style={styles.inputIcon} />
+            <TouchableOpacity
+              style={styles.googleBtn}
+              onPress={handleGoogleSignIn}
+              disabled={googleLoading || loading}
+              activeOpacity={0.85}
+            >
+              {googleLoading ? (
+                <ActivityIndicator size="small" color="#4285F4" />
+              ) : (
+                <View style={styles.googleBadge}>
+                  <Text style={styles.googleBadgeText}>G</Text>
+                </View>
+              )}
+              <Text style={styles.googleBtnText}>{t('continueWithGoogle', lang)}</Text>
+            </TouchableOpacity>
+
+            <View style={styles.orDividerRow}>
+              <View style={[styles.orDividerLine, { backgroundColor: palette.border }]} />
+              <Text style={[styles.orDividerText, { color: palette.textMuted }]}>
+                {t('orSignInEmail', lang)}
+              </Text>
+              <View style={[styles.orDividerLine, { backgroundColor: palette.border }]} />
+            </View>
+
+            <Text style={[styles.fieldLabel, { color: palette.textSecondary }]}>
+              {t('emailAddressLabel', lang)}
+            </Text>
+            <View
+              style={[
+                styles.inputRow,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Mail size={16} color={palette.textMuted} style={styles.inputIcon} />
               <TextInput
-                style={styles.rowInput}
-                placeholder="farmer@example.com"
-                placeholderTextColor="#94a3b8"
+                style={[styles.rowInput, { color: palette.text }]}
+                placeholder={t('emailOtpPH', lang)}
+                placeholderTextColor={palette.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={loginEmail}
@@ -495,17 +661,26 @@ export function AuthScreen({
             {!isForgotPassword && (
               <>
                 <View style={styles.passwordHeader}>
-                  <Text style={styles.fieldLabel}>Password</Text>
+                  <Text style={[styles.fieldLabel, { color: palette.textSecondary }]}>
+                    {t('passwordLabel', lang)}
+                  </Text>
                   <TouchableOpacity onPress={() => setIsForgotPassword(true)}>
-                    <Text style={styles.forgotLink}>Forgot Password?</Text>
+                    <Text style={[styles.forgotLink, { color: palette.textMuted }]}>
+                      {t('forgotPassword', lang)}
+                    </Text>
                   </TouchableOpacity>
                 </View>
-                <View style={styles.inputRow}>
-                  <Lock size={16} color="#94a3b8" style={styles.inputIcon} />
+                <View
+                  style={[
+                    styles.inputRow,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Lock size={16} color={palette.textMuted} style={styles.inputIcon} />
                   <TextInput
-                    style={styles.rowInput}
+                    style={[styles.rowInput, { color: palette.text }]}
                     placeholder="••••••••"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={palette.textMuted}
                     secureTextEntry
                     value={loginPassword}
                     onChangeText={setLoginPassword}
@@ -514,15 +689,23 @@ export function AuthScreen({
               </>
             )}
 
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleSignIn} disabled={loading}>
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: palette.btnBg }]}
+              onPress={handleSignIn}
+              disabled={loading}
+            >
               {loading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={palette.btnText} />
               ) : isForgotPassword ? (
-                <Text style={styles.primaryBtnText}>Send Password Reset Email</Text>
+                <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                  {t('sendResetBtn', lang)}
+                </Text>
               ) : (
                 <View style={styles.btnInner}>
-                  <LogIn size={16} color="#ffffff" />
-                  <Text style={styles.primaryBtnText}>Sign In to Account</Text>
+                  <LogIn size={16} color={palette.btnText} />
+                  <Text style={[styles.primaryBtnText, { color: palette.btnText }]}>
+                    {t('signInBtn', lang)}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -532,7 +715,9 @@ export function AuthScreen({
                 style={styles.backToSignInBtn}
                 onPress={() => setIsForgotPassword(false)}
               >
-                <Text style={styles.backToSignInText}>Back to Sign In</Text>
+                <Text style={[styles.backToSignInText, { color: palette.textMuted }]}>
+                  {t('backToSignIn', lang)}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -541,7 +726,9 @@ export function AuthScreen({
 
       {onSkip ? (
         <TouchableOpacity style={styles.guestBtn} onPress={onSkip}>
-          <Text style={styles.guestText}>Continue as Guest</Text>
+          <Text style={[styles.guestText, { color: palette.textMuted }]}>
+            {t('continueGuest', lang)}
+          </Text>
         </TouchableOpacity>
       ) : null}
     </ScrollView>
@@ -713,6 +900,62 @@ const styles = StyleSheet.create({
   forgotLink: { fontSize: 11, fontWeight: '700', color: '#475569' },
   backToSignInBtn: { alignItems: 'center', paddingVertical: 6 },
   backToSignInText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  googleBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DADCE0',
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: '#3C4043',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  googleBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderTopColor: '#EA4335',
+    borderRightColor: '#4285F4',
+    borderBottomColor: '#34A853',
+    borderLeftColor: '#FBBC05',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#4285F4',
+    lineHeight: 13,
+  },
+  googleBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F1F1F',
+  },
+  orDividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    gap: 10,
+  },
+  orDividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  orDividerText: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   guestBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 16 },
   guestText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
 });

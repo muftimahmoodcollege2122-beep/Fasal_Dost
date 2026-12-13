@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // server/core/queue.ts
-// Redis-Backed Async Job Queue Worker for Background Tasks & AI Processing
+// Redis-Coordinated Async Job Queue Worker for Background Tasks
+// Uses distributed Redis coordination + locking; refuses silent fallback in production.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { redisCache } from './redis';
@@ -29,7 +30,11 @@ export class JobQueue<T = any> {
     this.handlers.set(jobName, handler);
   }
 
-  public async add(jobName: string, data: T, options: { priority?: number; delay?: number } = {}): Promise<string> {
+  public async add(
+    jobName: string,
+    data: T,
+    options: { priority?: number; delay?: number } = {}
+  ): Promise<string> {
     const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const job: Job<T> = {
       id: jobId,
@@ -39,16 +44,16 @@ export class JobQueue<T = any> {
       timestamp: Date.now(),
     };
 
-    await redisCache.set(`queue:${this.name}:${jobId}`, { status: 'queued', ...job }, 3600);
+    await redisCache.setDistributed(`queue:${this.name}:${jobId}`, { status: 'queued', ...job }, 3600);
 
     if (options.delay && options.delay > 0) {
       setTimeout(() => {
         this.queue.push(job);
-        this.processNext();
+        void this.processNext();
       }, options.delay);
     } else {
       this.queue.push(job);
-      this.processNext();
+      void this.processNext();
     }
 
     return jobId;
@@ -62,16 +67,29 @@ export class JobQueue<T = any> {
     if (job) {
       const handler = this.handlers.get(job.name);
       if (handler) {
+        const lockToken = await redisCache.acquireLock(`job:${this.name}:${job.id}`, 30000).catch(() => null);
         try {
           job.attempts += 1;
           await handler(job);
-          await redisCache.set(`queue:${this.name}:${job.id}`, { status: 'completed', id: job.id }, 300);
+          await redisCache.setDistributed(
+            `queue:${this.name}:${job.id}`,
+            { status: 'completed', id: job.id },
+            300
+          );
         } catch (err) {
           console.error(`[JobQueue:${this.name}] Job ${job.id} failed (attempt ${job.attempts}):`, err);
           if (job.attempts < 3) {
             this.queue.push(job);
           } else {
-            await redisCache.set(`queue:${this.name}:${job.id}`, { status: 'failed', id: job.id }, 3600);
+            await redisCache.setDistributed(
+              `queue:${this.name}:${job.id}`,
+              { status: 'failed', id: job.id },
+              3600
+            );
+          }
+        } finally {
+          if (lockToken) {
+            await redisCache.releaseLock(`job:${this.name}:${job.id}`, lockToken).catch(() => {});
           }
         }
       }
@@ -79,7 +97,7 @@ export class JobQueue<T = any> {
 
     this.isProcessing = false;
     if (this.queue.length > 0) {
-      setImmediate(() => this.processNext());
+      setImmediate(() => void this.processNext());
     }
   }
 

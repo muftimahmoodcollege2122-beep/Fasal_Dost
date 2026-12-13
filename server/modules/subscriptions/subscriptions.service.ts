@@ -8,6 +8,9 @@ import crypto from 'crypto';
 import { db } from '../../../src/db/index.ts';
 import { users, subscriptions } from '../../../src/db/schema.ts';
 import { AppError } from '../../core/types.ts';
+import { redisCache } from '../../core/redis.ts';
+
+export const FREE_DAILY_SCAN_LIMIT = 7;
 
 export type SubscriptionPlan = 'free' | 'gold' | 'diamond' | 'unlimited';
 export type BillingCycle = 'monthly' | 'yearly';
@@ -189,6 +192,87 @@ export class SubscriptionsService {
   }
 
   /**
+   * Atomically verifies & consumes scan quota using PostgreSQL + distributed Redis coordination.
+   * Production never silently relies on process-local memory for quota tracking.
+   */
+  public async checkAndConsumeScanQuota(
+    userId?: string,
+    clientIp?: string
+  ): Promise<{ plan: SubscriptionPlan; remaining: number | 'unlimited' }> {
+    const cleanUid = userId && userId !== 'guest_farmer' ? userId : undefined;
+    const lockSubject = cleanUid || clientIp || 'anonymous';
+    const lockToken = await redisCache.acquireLock(`quota:${lockSubject}`, 8000);
+    if (!lockToken) {
+      throw new AppError(
+        'Another diagnostic scan is already in progress for this account. Please retry momentarily.',
+        429,
+        'QUOTA_LOCK_CONTENTION'
+      );
+    }
+
+    try {
+      if (cleanUid) {
+        const [userRecord] = await db
+          .select()
+          .from(users)
+          .where(eq(users.uid, cleanUid))
+          .limit(1);
+
+        if (
+          userRecord &&
+          userRecord.plan &&
+          userRecord.plan !== 'free' &&
+          userRecord.subscriptionExpiresAt &&
+          new Date() < new Date(userRecord.subscriptionExpiresAt)
+        ) {
+          const plan = userRecord.plan as SubscriptionPlan;
+          const quota = userRecord.monthlyScanQuota || planQuota(plan);
+          const used = userRecord.monthlyScansUsed || 0;
+
+          if (plan !== 'unlimited' && used >= quota) {
+            throw new AppError(
+              `Monthly scan quota (${quota}) reached for your ${plan} plan.`,
+              429,
+              'QUOTA_EXCEEDED'
+            );
+          }
+
+          await db
+            .update(users)
+            .set({
+              monthlyScansUsed: used + 1,
+              updatedAt: new Date(),
+            })
+            .where(eq(users.uid, cleanUid));
+
+          return {
+            plan,
+            remaining: plan === 'unlimited' ? 'unlimited' : Math.max(0, quota - (used + 1)),
+          };
+        }
+      }
+
+      const dayBucket = new Date().toISOString().slice(0, 10);
+      const freeKey = `quota:free:${lockSubject}:${dayBucket}`;
+      const usedToday = await redisCache.incrWithTtl(freeKey, 86400);
+      if (usedToday > FREE_DAILY_SCAN_LIMIT) {
+        throw new AppError(
+          `Daily free scan limit (${FREE_DAILY_SCAN_LIMIT}/day) reached. Upgrade your plan for higher limits.`,
+          429,
+          'QUOTA_EXCEEDED'
+        );
+      }
+
+      return {
+        plan: 'free',
+        remaining: Math.max(0, FREE_DAILY_SCAN_LIMIT - usedToday),
+      };
+    } finally {
+      await redisCache.releaseLock(`quota:${lockSubject}`, lockToken).catch(() => {});
+    }
+  }
+
+  /**
    * Step 1 — farmer pays to the merchant account and submits the transaction ID.
    * Nothing is unlocked here: the record stays 'pending_verification' until an admin
    * (or a signed gateway webhook) confirms the payment.
@@ -270,36 +354,45 @@ export class SubscriptionsService {
     };
   }
 
-  /** Step 2 — verified payment: activate plan, set real dates, grant quota. Idempotent. */
+  /** Step 2 — verified payment: activate plan, set real dates, grant quota. Idempotent & lock-protected. */
   public async approveSubscription(subscriptionId: number) {
-    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId));
-    if (!sub) throw new AppError('Subscription not found.', 404, 'SUBSCRIPTION_NOT_FOUND');
-    if (sub.status === 'active') return { success: true, message: 'Already active.' };
-    if (sub.status !== 'pending_verification') {
-      throw new AppError(`Cannot approve a ${sub.status} subscription.`, 409, 'INVALID_STATE');
+    const lockToken = await redisCache.acquireLock(`sub-approve:${subscriptionId}`, 10000);
+    if (!lockToken) {
+      throw new AppError('Subscription approval already in progress.', 409, 'APPROVAL_IN_PROGRESS');
     }
 
-    const startsAt = new Date();
-    const expiresAt = new Date(startsAt);
-    expiresAt.setDate(expiresAt.getDate() + (sub.billingCycle === 'yearly' ? 365 : 30));
+    try {
+      const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId));
+      if (!sub) throw new AppError('Subscription not found.', 404, 'SUBSCRIPTION_NOT_FOUND');
+      if (sub.status === 'active') return { success: true, message: 'Already active.' };
+      if (sub.status !== 'pending_verification') {
+        throw new AppError(`Cannot approve a ${sub.status} subscription.`, 409, 'INVALID_STATE');
+      }
 
-    await db.update(subscriptions).set({ status: 'active', startsAt, expiresAt }).where(eq(subscriptions.id, sub.id));
+      const startsAt = new Date();
+      const expiresAt = new Date(startsAt);
+      expiresAt.setDate(expiresAt.getDate() + (sub.billingCycle === 'yearly' ? 365 : 30));
 
-    if (sub.userId) {
-      await db
-        .update(users)
-        .set({
-          plan: sub.plan,
-          billingCycle: sub.billingCycle,
-          subscriptionStartedAt: startsAt,
-          subscriptionExpiresAt: expiresAt,
-          monthlyScanQuota: sub.scansQuota,
-          monthlyScansUsed: 0,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.uid, sub.userId));
+      await db.update(subscriptions).set({ status: 'active', startsAt, expiresAt }).where(eq(subscriptions.id, sub.id));
+
+      if (sub.userId) {
+        await db
+          .update(users)
+          .set({
+            plan: sub.plan,
+            billingCycle: sub.billingCycle,
+            subscriptionStartedAt: startsAt,
+            subscriptionExpiresAt: expiresAt,
+            monthlyScanQuota: sub.scansQuota,
+            monthlyScansUsed: 0,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.uid, sub.userId));
+      }
+      return { success: true, message: 'Payment verified. Subscription activated.' };
+    } finally {
+      await redisCache.releaseLock(`sub-approve:${subscriptionId}`, lockToken).catch(() => {});
     }
-    return { success: true, message: 'Payment verified. Subscription activated.' };
   }
 
   public async rejectSubscription(subscriptionId: number) {

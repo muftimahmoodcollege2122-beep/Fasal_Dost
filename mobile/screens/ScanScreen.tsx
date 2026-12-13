@@ -27,9 +27,10 @@ import {
   X,
   Image as ImageIcon,
 } from 'lucide-react-native';
-import { Language, t, CROPS } from '../utils/i18n';
+import { Language, t, getLocalizedCrops } from '../utils/i18n';
 import { getImage } from '../utils/store';
 import { mobileApi } from '../utils/api';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function ScanScreen({
   lang,
@@ -48,6 +49,7 @@ export function ScanScreen({
   onPickImage?: () => void;
   onCaptureImage?: () => void;
 }) {
+  const { palette } = useAppTheme();
   const storeImg = getImage();
   const imageUri = propUri || storeImg.uri;
   const imageBase64 = propBase64 || storeImg.base64;
@@ -100,19 +102,22 @@ export function ScanScreen({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
       {/* Header matching Web */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <ArrowLeft size={16} color="#334155" />
+      <View style={[styles.header, { borderBottomColor: palette.border }]}>
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: palette.bg, borderColor: palette.border }]}
+          onPress={onBack}
+        >
+          <ArrowLeft size={16} color={palette.iconColor} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleRow}>
-          <Sparkles size={16} color="#0f172a" />
-          <Text style={styles.headerTitle}>{t('analyzeBtn', lang)}</Text>
+          <Sparkles size={16} color={palette.iconColor} />
+          <Text style={[styles.headerTitle, { color: palette.text }]}>{t('analyzeBtn', lang)}</Text>
         </View>
 
         <View style={{ width: 40 }} />
@@ -121,7 +126,10 @@ export function ScanScreen({
       {/* Crop Image Preview */}
       {imageUri ? (
         <TouchableOpacity
-          style={styles.previewBox}
+          style={[
+            styles.previewBox,
+            { borderColor: palette.border, backgroundColor: palette.surfaceMuted },
+          ]}
           onPress={() => setPhotoSheetOpen(true)}
           activeOpacity={0.9}
         >
@@ -133,49 +141,47 @@ export function ScanScreen({
         </TouchableOpacity>
       ) : (
         <TouchableOpacity
-          style={styles.emptyPreview}
+          style={[
+            styles.emptyPreview,
+            { backgroundColor: palette.surface, borderColor: palette.borderStrong },
+          ]}
           onPress={() => setPhotoSheetOpen(true)}
           activeOpacity={0.8}
         >
-          <Camera size={32} color="#94a3b8" />
-          <Text style={styles.emptyPreviewText}>{t('noImage', lang)}</Text>
+          <Camera size={32} color={palette.textMuted} />
+          <Text style={[styles.emptyPreviewText, { color: palette.textMuted }]}>
+            {t('noImage', lang)}
+          </Text>
         </TouchableOpacity>
       )}
 
       {/* Error Banner */}
       {errorMsg ? (
-        <View style={styles.errorBanner}>
-          <View style={styles.errorIconBox}>
-            <AlertCircle size={16} color="#ffffff" />
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: palette.surface, borderColor: palette.borderStrong },
+          ]}
+        >
+          <View style={[styles.errorIconBox, { backgroundColor: palette.btnBg }]}>
+            <AlertCircle size={16} color={palette.btnText} />
           </View>
           <View style={styles.errorBody}>
-            <Text style={styles.errorTitle}>
+            <Text style={[styles.errorTitle, { color: palette.text }]}>
               {errorType === 'unclear'
-                ? lang === 'ur'
-                  ? 'تصویر واضح نہیں ہے'
-                  : 'IMAGE NOT CLEAR'
+                ? t('imageNotClearTitle', lang)
                 : errorType === 'non_plant'
-                ? lang === 'ur'
-                  ? 'ناقص تصویر — پودے کی نہیں'
-                  : 'NON-PLANT IMAGE DETECTED'
-                : lang === 'ur'
-                ? 'انتباہ'
-                : 'NOTICE'}
+                ? t('nonPlantDetected', lang)
+                : t('noticeTitle', lang)}
             </Text>
-            <Text style={styles.errorDesc}>{errorMsg}</Text>
+            <Text style={[styles.errorDesc, { color: palette.textSecondary }]}>{errorMsg}</Text>
             <TouchableOpacity
-              style={styles.retakeBtn}
+              style={[styles.retakeBtn, { backgroundColor: palette.btnBg }]}
               onPress={() => setPhotoSheetOpen(true)}
             >
-              <Camera size={14} color="#ffffff" />
-              <Text style={styles.retakeBtnText}>
-                {errorType === 'non_plant'
-                  ? lang === 'ur'
-                    ? 'پودے کی درست تصویر منتخب کریں'
-                    : 'Choose Correct Plant Photo'
-                  : lang === 'ur'
-                  ? 'نئی صاف تصویر لیں'
-                  : 'Take New Clear Photo'}
+              <Camera size={14} color={palette.btnText} />
+              <Text style={[styles.retakeBtnText, { color: palette.btnText }]}>
+                {t('retakeClearPhoto', lang)}
               </Text>
             </TouchableOpacity>
           </View>
@@ -183,49 +189,76 @@ export function ScanScreen({
       ) : null}
 
       {/* Crop Selector Card */}
-      <View style={styles.cropCard}>
+      <View
+        style={[
+          styles.cropCard,
+          { backgroundColor: palette.bg, borderColor: palette.border },
+        ]}
+      >
         <View style={styles.cropLabelRow}>
-          <Sprout size={16} color="#1e293b" />
-          <Text style={styles.cropLabel}>{t('selectCrop', lang)}</Text>
+          <Sprout size={16} color={palette.iconColor} />
+          <Text style={[styles.cropLabel, { color: palette.text }]}>{t('selectCrop', lang)}</Text>
         </View>
 
         <TouchableOpacity
-          style={styles.selectorBtn}
+          style={[
+            styles.selectorBtn,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
           onPress={() => setCropModalOpen(true)}
         >
-          <Text style={cropInput ? styles.selectorVal : styles.selectorPH}>
+          <Text
+            style={
+              cropInput
+                ? [styles.selectorVal, { color: palette.text }]
+                : [styles.selectorPH, { color: palette.textMuted }]
+            }
+          >
             {cropInput || t('cropHint', lang)}
           </Text>
-          <ChevronDown size={16} color="#94a3b8" />
+          <ChevronDown size={16} color={palette.textMuted} />
         </TouchableOpacity>
 
-        <Text style={styles.manualHint}>{t('typeManually', lang)}</Text>
+        <Text style={[styles.manualHint, { color: palette.textMuted }]}>
+          {t('typeManually', lang)}
+        </Text>
 
         <TextInput
-          style={styles.manualInput}
+          style={[
+            styles.manualInput,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              color: palette.text,
+            },
+          ]}
           value={cropInput}
           onChangeText={setCropInput}
           placeholder={t('cropHint', lang)}
-          placeholderTextColor="#94a3b8"
+          placeholderTextColor={palette.textMuted}
         />
       </View>
 
       {/* Detect Button */}
       <TouchableOpacity
-        style={[styles.detectBtn, loading && { opacity: 0.6 }]}
+        style={[styles.detectBtn, { backgroundColor: palette.btnBg }, loading && { opacity: 0.6 }]}
         onPress={handleDetect}
         disabled={loading}
         activeOpacity={0.85}
       >
         {loading ? (
           <View style={styles.btnInner}>
-            <ActivityIndicator size="small" color="#ffffff" />
-            <Text style={styles.detectBtnText}>{t('analyzing', lang)}...</Text>
+            <ActivityIndicator size="small" color={palette.btnText} />
+            <Text style={[styles.detectBtnText, { color: palette.btnText }]}>
+              {t('analyzing', lang)}...
+            </Text>
           </View>
         ) : (
           <View style={styles.btnInner}>
-            <Sparkles size={16} color="#ffffff" />
-            <Text style={styles.detectBtnText}>{t('analyzeBtn', lang)}</Text>
+            <Sparkles size={16} color={palette.btnText} />
+            <Text style={[styles.detectBtnText, { color: palette.btnText }]}>
+              {t('analyzeBtn', lang)}
+            </Text>
           </View>
         )}
       </TouchableOpacity>
@@ -238,35 +271,49 @@ export function ScanScreen({
         onRequestClose={() => setPhotoSheetOpen(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.sheetCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t('tapToChange', lang)}</Text>
+          <View
+            style={[
+              styles.sheetCard,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
+              <Text style={[styles.modalTitle, { color: palette.text }]}>
+                {t('tapToChange', lang)}
+              </Text>
               <TouchableOpacity
-                style={styles.closeModalBtn}
+                style={[styles.closeModalBtn, { backgroundColor: palette.surfaceMuted }]}
                 onPress={() => setPhotoSheetOpen(false)}
               >
-                <X size={16} color="#475569" />
+                <X size={16} color={palette.iconMuted} />
               </TouchableOpacity>
             </View>
             <TouchableOpacity
-              style={styles.sheetOptionBtn}
+              style={[styles.sheetOptionBtn, { backgroundColor: palette.btnBg }]}
               onPress={() => {
                 setPhotoSheetOpen(false);
                 if (onCaptureImage) onCaptureImage();
               }}
             >
-              <Camera size={18} color="#ffffff" />
-              <Text style={styles.sheetOptionWhite}>{t('takePhoto', lang)}</Text>
+              <Camera size={18} color={palette.btnText} />
+              <Text style={[styles.sheetOptionWhite, { color: palette.btnText }]}>
+                {t('takePhoto', lang)}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.sheetOptionSecondary}
+              style={[
+                styles.sheetOptionSecondary,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
               onPress={() => {
                 setPhotoSheetOpen(false);
                 if (onPickImage) onPickImage();
               }}
             >
-              <ImageIcon size={18} color="#0f172a" />
-              <Text style={styles.sheetOptionDark}>{t('uploadPhoto', lang)}</Text>
+              <ImageIcon size={18} color={palette.iconColor} />
+              <Text style={[styles.sheetOptionDark, { color: palette.text }]}>
+                {t('uploadPhoto', lang)}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -280,32 +327,43 @@ export function ScanScreen({
         onRequestClose={() => setCropModalOpen(false)}
       >
         <View style={styles.modalOverlayBottom}>
-          <View style={styles.cropModalCard}>
-            <View style={styles.modalHeader}>
+          <View
+            style={[
+              styles.cropModalCard,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
               <View style={styles.cropLabelRow}>
-                <Sprout size={16} color="#1e293b" />
-                <Text style={styles.modalTitle}>{t('selectCrop', lang)}</Text>
+                <Sprout size={16} color={palette.iconColor} />
+                <Text style={[styles.modalTitle, { color: palette.text }]}>
+                  {t('selectCrop', lang)}
+                </Text>
               </View>
               <TouchableOpacity
-                style={styles.closeModalBtn}
+                style={[styles.closeModalBtn, { backgroundColor: palette.surfaceMuted }]}
                 onPress={() => setCropModalOpen(false)}
               >
-                <X size={16} color="#475569" />
+                <X size={16} color={palette.iconMuted} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.cropList}>
-              {CROPS.map((crop) => (
+              {getLocalizedCrops(lang).map((crop) => (
                 <TouchableOpacity
                   key={crop.en}
-                  style={styles.cropRow}
+                  style={[styles.cropRow, { borderBottomColor: palette.border }]}
                   onPress={() => {
                     setCropInput(crop.name || crop.en);
                     setCropModalOpen(false);
                   }}
                 >
-                  <Text style={styles.cropRowText}>{crop.name || crop.en}</Text>
-                  <Text style={styles.cropSelectHint}>Select</Text>
+                  <Text style={[styles.cropRowText, { color: palette.text }]}>
+                    {crop.name || crop.en}
+                  </Text>
+                  <Text style={[styles.cropSelectHint, { color: palette.textMuted }]}>
+                    {t('selectBtn', lang)}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // src/utils/firebase.ts
-// Firebase initialization and Authentication client for FasalDost
-// Direct synchronization with Cloud SQL PostgreSQL Database
+// Firebase Authentication (identity verification) & scoped Firestore preferences
+// Canonical business data (profiles, farms, diagnoses, subscriptions) lives in PostgreSQL.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
@@ -21,7 +21,14 @@ import {
   sendEmailVerification,
   updateProfile,
 } from 'firebase/auth';
-import { getFirestore, doc, setDoc, getDoc, getDocFromServer } from 'firebase/firestore';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  getDocFromServer,
+  serverTimestamp,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { apiClient } from '../shared/services/apiClient';
 
@@ -34,8 +41,60 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Test connection on boot
-(async () => {
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error:', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Startup connectivity probe
+export async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -43,11 +102,70 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
       console.warn('Firebase client offline check:', error);
     }
   }
-})();
+}
+
+void testConnection();
 
 export type { User, ConfirmationResult };
 
-// Sync user account directly to PostgreSQL Database and Firestore
+export interface FirestoreClientPreferences {
+  preferredLanguage: string;
+  themeMode: 'light' | 'dark';
+  ttsEnabled: boolean;
+  notificationsEnabled: boolean;
+}
+
+/**
+ * Firestore's scoped responsibility: lightweight cross-device client UI preferences ONLY.
+ * Business records (farmer profiles, farms, diagnoses, subscriptions, listings) belong in PostgreSQL.
+ */
+export async function saveClientPreferencesToFirestore(
+  prefs: FirestoreClientPreferences
+): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const docPath = `client_preferences/${uid}`;
+  try {
+    await setDoc(
+      doc(db, 'client_preferences', uid),
+      {
+        uid,
+        preferredLanguage: String(prefs.preferredLanguage || 'en').slice(0, 16),
+        themeMode: prefs.themeMode === 'dark' ? 'dark' : 'light',
+        ttsEnabled: Boolean(prefs.ttsEnabled),
+        notificationsEnabled: Boolean(prefs.notificationsEnabled),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}
+
+export async function getClientPreferencesFromFirestore(): Promise<FirestoreClientPreferences | null> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return null;
+  const docPath = `client_preferences/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'client_preferences', uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      preferredLanguage: String(data.preferredLanguage || 'en'),
+      themeMode: data.themeMode === 'dark' ? 'dark' : 'light',
+      ttsEnabled: Boolean(data.ttsEnabled),
+      notificationsEnabled: Boolean(data.notificationsEnabled),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+}
+
+/**
+ * Sync verified Firebase identity into PostgreSQL (canonical source of truth).
+ * Does NOT dual-write business records to Firestore.
+ */
 export const syncUserToDatabase = async (
   user: User,
   additionalData?: { name?: string; phone?: string; province?: string; password?: string }
@@ -57,7 +175,6 @@ export const syncUserToDatabase = async (
     const phone = additionalData?.phone || user.phoneNumber || '';
     const email = user.email || '';
 
-    // 1. Sync to PostgreSQL Users & Farmer Profiles
     await apiClient.auth.syncUser({
       uid: user.uid,
       email: email || undefined,
@@ -70,33 +187,15 @@ export const syncUserToDatabase = async (
       await apiClient.farmers.updateProfile(user.uid, {
         fullName: displayName,
         phoneNumber: phone,
-        province: additionalData.province || 'Punjab',
+        province: additionalData.province ?? null,
       });
     }
-
-    // 2. Sync to Firestore (Dual persistence)
-    const userRef = doc(db, 'users', user.uid);
-    const existingSnap = await getDoc(userRef);
-
-    const payload: Record<string, any> = {
-      uid: user.uid,
-      name: displayName,
-      phone: phone,
-      email: email,
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (!existingSnap.exists()) {
-      payload.createdAt = new Date().toISOString();
-      payload.province = additionalData?.province || 'Punjab';
-    }
-
-    await setDoc(userRef, payload, { merge: true });
   } catch (e) {
-    console.warn('[Firebase] Database user sync warning:', e);
+    console.warn('[Auth] PostgreSQL user sync warning:', e);
   }
 };
 
+/** @deprecated Kept as alias for PostgreSQL sync; no longer writes business records to Firestore. */
 export const syncUserToFirestore = syncUserToDatabase;
 
 // Sign in with Google
@@ -124,7 +223,6 @@ export const signUpWithEmail = async (
         console.warn('Update profile error:', e);
       }
     }
-    // Send genuine email verification from Firebase to user's real email inbox
     try {
       await sendEmailVerification(result.user);
     } catch (e) {
@@ -178,9 +276,7 @@ export const getOrSetupRecaptcha = (containerId: string): RecaptchaVerifier => {
 
   const verifier = new RecaptchaVerifier(auth, containerId, {
     size: 'invisible',
-    callback: () => {
-      // reCAPTCHA solved automatically
-    },
+    callback: () => {},
     'expired-callback': () => {
       console.warn('reCAPTCHA expired');
     },

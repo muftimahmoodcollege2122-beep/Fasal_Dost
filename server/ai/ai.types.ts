@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // server/ai/ai.types.ts
-// Independent AI Orchestration Contracts & Validated Diagnostic Pipeline Types
+// Independent AI Orchestration Contracts, Reliability & Cost Telemetry Types
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { DiagnosticResultDto } from '../modules/diagnostics/diagnostics.interface';
@@ -23,16 +23,25 @@ export interface VisionDiagnosticPayload {
   openRouterModel?: string;
 }
 
+export interface TokenUsageMetrics {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+}
+
 export interface RawVisionResponse {
   rawText: string;
   provider: AiProviderId;
   model: string;
+  usage?: TokenUsageMetrics;
 }
 
 export interface ValidatedDiagnosisOutput {
   diagnosis: DiagnosticResultDto;
   pipelineVersion: string;
   trace: PipelineStageTrace[];
+  usage?: TokenUsageMetrics;
 }
 
 export interface SpeechSynthesisPayload {
@@ -49,12 +58,41 @@ export interface SpeechSynthesisOutput {
   model: string;
 }
 
+export interface ProviderReliabilitySnapshot {
+  provider: AiProviderId;
+  circuitState: 'closed' | 'open';
+  cooldownRemainingMs: number;
+  requests: number;
+  successes: number;
+  failures: number;
+  timeouts: number;
+  consecutiveFailures: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCostUsd: number;
+  avgLatencyMs: number;
+  lastError?: string;
+}
+
 export interface AiPipelineCapabilities {
   orchestrationMode: 'external-microservice' | 'in-process-independent-layer';
   externalServiceConfigured: boolean;
   pipelineVersion: string;
   stages: string[];
   visionProviders: string[];
-  ttsModels: string[];
+  visionModels: {
+    gemini: readonly string[];
+    openrouter: readonly string[];
+  };
+  ttsModels: readonly string[];
   visionConfigured: boolean;
+  limits: {
+    maxImageBase64Chars: number;
+    maxOpenRouterTokens: number;
+    maxTtsChars: number;
+    visionTimeoutMs: number;
+    translationTimeoutMs: number;
+    ttsTimeoutMs: number;
+  };
+  providerReliability: ProviderReliabilitySnapshot[];
 }

@@ -16,7 +16,7 @@ import {
   Calendar,
   ChevronRight,
 } from 'lucide-react';
-import { Language, t } from '../utils/i18n';
+import { Language, t, getLocalizedCropName, normalizeLanguage } from '../utils/i18n';
 import { getHistory, clearHistory, deleteHistoryItem, HistoryItem } from '../utils/store';
 
 interface HistoryScreenProps {
@@ -69,7 +69,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     if (!iso) return '';
     try {
       const d = new Date(iso);
-      return d.toLocaleDateString('en-US', {
+      return d.toLocaleDateString(normalizeLanguage(lang), {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -105,7 +105,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         {items.length > 0 ? (
           <button
             onClick={() => setClearConfirmOpen(true)}
-            title="Clear All History"
+            title={t('clearHistory', lang)}
             className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition-all cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
@@ -213,7 +213,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                       <>
                         <Bug className="w-3.5 h-3.5 text-slate-800 shrink-0" />
                         <span className="truncate">
-                          {firstDisease.disease_name_en}
+                          {(normalizeLanguage(lang) !== 'en' &&
+                            normalizeLanguage(item.result?.language) === normalizeLanguage(lang) &&
+                            firstDisease.disease_name_localized) ||
+                            (normalizeLanguage(lang) === 'ur' && firstDisease.disease_name_ur) ||
+                            firstDisease.disease_name_en}
                         </span>
                       </>
                     ) : (
@@ -242,7 +246,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   {item.cropName && (
                     <span className="text-xs text-slate-600 flex items-center gap-1 truncate mt-0.5">
                       <Sprout className="w-3 h-3 text-slate-400 shrink-0" />
-                      <span className="truncate">{item.cropName}</span>
+                      <span className="truncate">{getLocalizedCropName(item.cropName, lang)}</span>
                     </span>
                   )}
 
@@ -255,12 +259,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={(e) => handleDeleteItem(e, item.id)}
-                    title="Delete Scan"
+                    title={t('deleteScanTitle', lang)}
                     className="p-2 text-slate-400 hover:text-slate-900 rounded-lg cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                  <ChevronRight className="w-4 h-4 text-slate-300" />
+                  <ChevronRight className="w-4 h-4 text-slate-300 rtl:rotate-180" />
                 </div>
               </div>
             );

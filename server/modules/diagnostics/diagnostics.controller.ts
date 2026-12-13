@@ -107,10 +107,37 @@ export class DiagnosticsController {
     }
   }
 
+  public async translate(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { result, diagnosis, targetLanguage, language, apiKey } = req.body || {};
+      const payloadResult = result || diagnosis;
+      if (!payloadResult || typeof payloadResult !== 'object') {
+        res.status(400).json({
+          success: false,
+          error: { message: 'Diagnosis result object is required', code: 'VALIDATION_ERROR' },
+        });
+        return;
+      }
+
+      const customApiKey = (req.headers['x-gemini-api-key'] as string) || apiKey || undefined;
+      const targetLang =
+        targetLanguage || language || (req.headers['x-app-language'] as string) || 'en';
+
+      const translated = await diagnosticsService.translateDiagnosis(
+        payloadResult,
+        targetLang,
+        customApiKey
+      );
+      sendResponse(res, translated, 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public async synthesizeSpeech(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const { text, language, voiceName } = req.body;
-      const userLang = (req.headers['x-app-language'] as string) || language || 'ur';
+      const userLang = (req.headers['x-app-language'] as string) || language || 'en';
       const result = await diagnosticsService.generateSpeech(text, userLang, voiceName);
       sendResponse(res, result, 200);
     } catch (error) {

@@ -29,7 +29,6 @@ import {
   CROPS,
   UNITS,
   QUALITY_OPTIONS,
-  PROVINCES,
 } from '../utils/i18n';
 import { createListing, getFarmerProfile, isSellerVerified } from '../utils/store';
 
@@ -58,7 +57,8 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
   // Farmer & Location metadata
   const [farmerName, setFarmerName] = useState('');
   const [farmerPhone, setFarmerPhone] = useState('');
-  const [province, setProvince] = useState('Punjab');
+  const [countryCode, setCountryCode] = useState('');
+  const [province, setProvince] = useState('');
   const [district, setDistrict] = useState('');
   const [tehsil, setTehsil] = useState('');
   const [village, setVillage] = useState('');
@@ -87,6 +87,7 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
       if (p) {
         if (p.name) setFarmerName(p.name);
         if (p.phone) setFarmerPhone(p.phone);
+        if (p.countryCode) setCountryCode(p.countryCode);
         if (p.province) setProvince(p.province);
         if (p.district) setDistrict(p.district);
         if (p.tehsil) setTehsil(p.tehsil);
@@ -215,7 +216,8 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
         description: description.trim(),
         farmerName: farmerName.trim(),
         farmerPhone: farmerPhone.trim(),
-        province,
+        countryCode: countryCode.trim() || undefined,
+        province: province.trim() || countryCode.trim(),
         district: district.trim(),
         tehsil: tehsil.trim(),
         village: village.trim(),
@@ -274,9 +276,6 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
             <Store className="w-4 h-4 text-slate-800" />
             <span>Post Produce Listing</span>
           </h2>
-          <p className="text-[10px] text-slate-400 font-medium">
-            1-8 Photos & 3 Videos
-          </p>
         </div>
 
         <div className="w-10" />
@@ -600,11 +599,10 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
             </div>
           </div>
 
-          {/* ── Section 4: Farmer Identity & Location Metadata ───────────────── */}
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-3">
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
               <User className="w-4 h-4 text-slate-700" />
-              <span>Farmer Details & Location Metadata</span>
+              <span>Seller Details & Location</span>
             </h3>
 
             {/* Farmer Name & Phone */}
@@ -638,64 +636,61 @@ export const CreateListingScreen: React.FC<CreateListingScreenProps> = ({
               </div>
             </div>
 
-            {/* Province & District */}
+            {/* Region / State / Province & Sub-Region */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Province *
+                  Country / State *
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900 cursor-pointer"
-                >
-                  {PROVINCES.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="e.g. São Paulo, Brazil / Iowa, USA"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900 text-slate-900"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  District *
+                  City / County / District *
                 </label>
                 <input
                   type="text"
                   required
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="e.g. Multan, Faisalabad"
+                  placeholder="e.g. Ribeirão Preto, Ames"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
                 />
               </div>
             </div>
 
-            {/* Tehsil & Village/Mandi */}
+            {/* Sub-division & Local Area */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Tehsil
+                  Municipality / Sub-region
                 </label>
                 <input
                   type="text"
                   value={tehsil}
                   onChange={(e) => setTehsil(e.target.value)}
-                  placeholder="e.g. Shujabad"
+                  placeholder="Optional"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Village / Mandi
+                  Locality / Market
                 </label>
                 <input
                   type="text"
                   value={village}
                   onChange={(e) => setVillage(e.target.value)}
-                  placeholder="e.g. Chak 42-JB"
+                  placeholder="Optional"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-slate-900"
                 />
               </div>

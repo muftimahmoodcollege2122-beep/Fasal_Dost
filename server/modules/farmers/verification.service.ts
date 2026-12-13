@@ -4,8 +4,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createHash } from 'crypto';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { AppError } from '../../core/types';
+import {
+  AI_LIMITS,
+  VALID_GEMINI_VISION_MODELS,
+  retryWithBackoff,
+  withTimeout,
+} from '../../ai/ai.reliability';
 
 export interface VerificationResult {
   isValid: boolean;
@@ -64,7 +70,14 @@ export class DocumentVerificationService {
   constructor() {
     const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '';
     if (apiKey) {
-      this.ai = new GoogleGenAI({ apiKey });
+      this.ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
     }
   }
 
@@ -241,7 +254,7 @@ export class DocumentVerificationService {
   }
 
   /**
-   * AI-powered vision inspection using Gemini 2.5 Flash
+   * AI-powered vision inspection using verified Gemini Vision models with fallback & timeout
    */
   private async inspectCnicWithGemini(
     imageBase64Url: string,
@@ -290,28 +303,48 @@ Respond ONLY in valid JSON matching this schema:
   "notes": string
 }`;
 
-    const response = await this.ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType,
-                data: base64Clean,
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
+    let text: string | undefined;
+    for (const modelName of VALID_GEMINI_VISION_MODELS) {
+      try {
+        const response = await retryWithBackoff(
+          () =>
+            withTimeout(
+              this.ai!.models.generateContent({
+                model: modelName,
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      { text: prompt },
+                      {
+                        inlineData: {
+                          mimeType,
+                          data: base64Clean,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                config: {
+                  responseMimeType: 'application/json',
+                  seed: 42,
+                  ...(modelName.startsWith('gemini-4')
+                    ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                    : {}),
+                },
+              }),
+              AI_LIMITS.VISION_TIMEOUT_MS,
+              `CNIC verification (${modelName})`
+            ),
+          { maxAttempts: 2, baseDelayMs: 300 }
+        );
+        text = response.text?.trim();
+        if (text) break;
+      } catch (err) {
+        console.warn(`[DocumentVerificationService] CNIC model ${modelName} error:`, err);
+      }
+    }
 
-    const text = response.text?.trim();
     if (!text) return null;
 
     try {

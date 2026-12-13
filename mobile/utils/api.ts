@@ -135,9 +135,16 @@ class MobileApiClient {
         body: JSON.stringify({ imageBase64, cropName, language, province, district }),
       });
     },
+    translate: async (result: any, language: string): Promise<any> => {
+      return this.request('/api/diagnostics/translate', {
+        method: 'POST',
+        headers: { 'x-app-language': language },
+        body: JSON.stringify({ result, targetLanguage: language }),
+      });
+    },
     synthesizeSpeech: async (
       text: string,
-      language = 'ur',
+      language = 'en',
       voiceName?: string
     ): Promise<{ audioBase64: string; mimeType: string }> => {
       return this.request('/api/diagnostics/tts', {
@@ -160,6 +167,20 @@ class MobileApiClient {
     getCrops: async (): Promise<string[]> => {
       const res = await this.request<{ crops: string[] }>('/api/diagnostics/crops');
       return res.crops;
+    },
+  };
+
+  public geography = {
+    listCountries: async (q?: string): Promise<any[]> => {
+      const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+      return this.request(`/api/geography/countries${qs}`);
+    },
+    suggestCountry: async (timezone?: string, locale?: string): Promise<any> => {
+      const params = new URLSearchParams();
+      if (timezone) params.set('timezone', timezone);
+      if (locale) params.set('locale', locale);
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      return this.request(`/api/geography/suggest-country${qs}`);
     },
   };
 

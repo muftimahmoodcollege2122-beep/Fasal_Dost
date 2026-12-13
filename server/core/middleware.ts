@@ -8,14 +8,10 @@ import { ApiResponse, AppError } from './types';
 
 // Standard response helper
 export const sendResponse = <T>(res: Response, data: T, statusCode = 200, meta?: any): void => {
-  const payload: ApiResponse<T> = {
-    success: true,
-    data,
-    meta: {
-      timestamp: new Date().toISOString(),
-      ...meta,
-    },
-  };
+  const payload: ApiResponse<T> =
+    meta && Object.keys(meta).length > 0
+      ? { success: true, data, meta }
+      : { success: true, data };
   res.status(statusCode).json(payload);
 };
 

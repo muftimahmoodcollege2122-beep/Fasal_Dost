@@ -5,8 +5,12 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "tsc && vite build",
+    "build:web": "vite build",
+    "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
+    "db:migrate": "tsx scripts/db-migrate.ts",
     "start": "node server.ts",
+    "test": "vitest run",
     "preview": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {
@@ -48,6 +52,7 @@
     "tailwindcss": "^4.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "vitest": "^5.1.2"
   }
 }

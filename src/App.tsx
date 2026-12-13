@@ -3,11 +3,13 @@
 // Root application component for FasalDost (Clean Monochrome Minimalist UI)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
-import { Language, isRTL } from './utils/i18n';
-import { getLang, setLang } from './utils/store';
+import { Language, isRTL, normalizeLanguage, t } from './utils/i18n';
+import { getLang, setLang, setImage, ThemeMode, getThemeMode, setThemeMode } from './utils/store';
 import { auth, onAuthStateChanged, logOutUser, User } from './utils/firebase';
+import { extractExifFromBytes } from '../shared/exif';
+import { BottomNav } from './components/BottomNav';
 import { SplashScreen } from './screens/SplashScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { AuthScreen } from './modules/auth';
@@ -21,10 +23,10 @@ interface NavigationState {
 
 // ── Error Boundary ───────────────────────────────────────────────────────────
 class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; lang: Language },
   { hasError: boolean; error: Error | null }
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode; lang: Language }) {
     super(props);
     this.state = { hasError: false, error: null };
   }
@@ -43,23 +45,27 @@ class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
+      const activeLang = this.props.lang || getLang();
       return (
-        <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center text-slate-900">
+        <div
+          dir={isRTL(activeLang) ? 'rtl' : 'ltr'}
+          className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center text-slate-900"
+        >
           <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-4 text-slate-900">
             <AlertTriangle className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 mb-2">
-            Something went wrong
+            {t('somethingWrong', activeLang)}
           </h2>
           <p className="text-xs text-slate-500 mb-6 max-w-xs leading-relaxed">
-            An unexpected error occurred. Please tap retry to reload the interface.
+            {t('unexpectedErrorRetry', activeLang)}
           </p>
           <button
             onClick={this.handleRetry}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs active:scale-[0.98] transition-all cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Retry</span>
+            <span>{t('retryBtn', activeLang)}</span>
           </button>
         </div>
       );
@@ -70,7 +76,7 @@ class ErrorBoundary extends React.Component<
 
 export default function App() {
   const [lang, setLangState] = useState<Language>(() => {
-    return (getLang() as Language) || 'en';
+    return normalizeLanguage(getLang());
   });
   const [showSplash, setShowSplash] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -81,10 +87,32 @@ export default function App() {
     return localStorage.getItem('fd_auth_session') === 'true';
   });
 
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => getThemeMode());
+
   const handleLanguageChange = (newLang: Language) => {
-    setLangState(newLang);
-    setLang(newLang);
+    const normalized = normalizeLanguage(newLang);
+    setLangState(normalized);
+    setLang(normalized);
   };
+
+  const handleThemeChange = (mode: ThemeMode) => {
+    setThemeModeState(mode);
+    setThemeMode(mode);
+  };
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = isRTL(lang) ? 'rtl' : 'ltr';
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', themeMode === 'dark');
+      document.documentElement.dataset.theme = themeMode;
+    }
+  }, [themeMode]);
 
   const [historyStack, setHistoryStack] = useState<NavigationState[]>([
     { screen: 'Home', params: {} },
@@ -106,9 +134,42 @@ export default function App() {
     params: {},
   };
 
+  const navCameraInputRef = useRef<HTMLInputElement>(null);
+
   const navigate = (screen: string, params: any = {}) => {
-    setHistoryStack((prev) => [...prev, { screen, params }]);
+    setHistoryStack((prev) => {
+      const top = prev[prev.length - 1];
+      if (
+        top &&
+        top.screen === screen &&
+        JSON.stringify(top.params || {}) === JSON.stringify(params || {})
+      ) {
+        return prev;
+      }
+      return [...prev, { screen, params }];
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavCameraChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    let exif = null;
+    try {
+      const buf = await file.arrayBuffer();
+      exif = extractExifFromBytes(new Uint8Array(buf));
+    } catch {}
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const base64 = dataUrl.split(',')[1] || '';
+      setImage(dataUrl, base64, exif);
+      navigate('Scan');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const goBack = () => {
@@ -133,7 +194,7 @@ export default function App() {
   };
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary lang={lang}>
       <div
         dir={isRTL(lang) ? 'rtl' : 'ltr'}
         className="min-h-screen bg-slate-50 text-slate-900 flex flex-col"
@@ -141,6 +202,7 @@ export default function App() {
         {/* 3-Second Launch Splash Screen */}
         {showSplash && (
           <SplashScreen
+            lang={lang}
             durationMs={3000}
             onFinish={() => setShowSplash(false)}
           />
@@ -161,6 +223,7 @@ export default function App() {
               />
             ) : !showSplash && !isAuthenticated ? (
               <AuthScreen
+                lang={lang}
                 onSuccess={handleAuthSuccess}
                 onSkip={handleAuthSuccess}
               />
@@ -210,6 +273,8 @@ export default function App() {
                 {currentNav.screen === 'Settings' && (
                   <SettingsScreen
                     lang={lang}
+                    themeMode={themeMode}
+                    onThemeChange={handleThemeChange}
                     onLanguageChange={handleLanguageChange}
                     onNavigate={navigate}
                     onBack={goBack}
@@ -219,6 +284,31 @@ export default function App() {
               </>
             )}
           </div>
+
+          {!showSplash &&
+            hasCompletedOnboarding &&
+            isAuthenticated &&
+            (currentNav.screen === 'Home' ||
+              currentNav.screen === 'History' ||
+              currentNav.screen === 'Settings' ||
+              (currentNav.screen === 'FarmerProfile' && !currentNav.params?.onboarding)) && (
+              <>
+                <input
+                  ref={navCameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleNavCameraChange}
+                />
+                <BottomNav
+                  lang={lang}
+                  activeScreen={currentNav.screen}
+                  onNavigate={navigate}
+                  onTakePhoto={() => navCameraInputRef.current?.click()}
+                />
+              </>
+            )}
         </div>
       </div>
     </ErrorBoundary>

@@ -9,6 +9,7 @@ import { users, farmerProfiles } from '../../../src/db/schema.ts';
 import { adminAuth } from '../../core/firebase-admin';
 import { AppError } from '../../core/types';
 import { sendOtpEmail } from '../../core/mailer';
+import { redisCache } from '../../core/redis';
 import {
   IAuthModule,
   UserAccountDto,
@@ -16,12 +17,12 @@ import {
   RegisterFarmerDto,
 } from './auth.interface';
 
-// In-Memory store for Email OTP verification codes (with 10-minute expiry)
 interface OtpEntry {
   code: string;
   expiresAt: number;
 }
-const emailOtpStore = new Map<string, OtpEntry>();
+const OTP_TTL_SECONDS = 600;
+const otpRedisKey = (email: string) => `auth:otp:${email}`;
 
 export class AuthService implements IAuthModule {
   public async sendEmailOtp(email: string, farmerName?: string): Promise<{ success: boolean; message: string; isCustomSmtp?: boolean }> {
@@ -32,16 +33,15 @@ export class AuthService implements IAuthModule {
 
     // Generate genuine random 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+    const expiresAt = Date.now() + OTP_TTL_SECONDS * 1000; // 10 minutes
 
-    emailOtpStore.set(cleanEmail, { code: otp, expiresAt });
-
-    console.log(`[EmailOTP] Generated genuine OTP for ${cleanEmail}: ${otp}`);
+    await redisCache.setDistributed(otpRedisKey(cleanEmail), { code: otp, expiresAt }, OTP_TTL_SECONDS);
 
     // Dispatch genuine email via real Gmail SMTP mailer
     try {
       await sendOtpEmail(cleanEmail, otp, farmerName);
     } catch (mailErr) {
+      await redisCache.delDistributed(otpRedisKey(cleanEmail)).catch(() => {});
       console.error('[EmailOTP] Mail dispatch error:', mailErr);
       throw new AppError('Failed to dispatch verification email. Please ensure your email is correct and try again.', 500, 'MAIL_SEND_FAILED');
     }
@@ -61,13 +61,13 @@ export class AuthService implements IAuthModule {
       throw new AppError('Please provide the 6-digit verification code sent to your email.', 400, 'INVALID_OTP');
     }
 
-    const record = emailOtpStore.get(cleanEmail);
+    const record = await redisCache.getDistributed<OtpEntry>(otpRedisKey(cleanEmail));
     if (!record) {
       throw new AppError('No verification OTP found for this email address or code expired. Please tap "Resend Code".', 400, 'OTP_NOT_FOUND');
     }
 
     if (Date.now() > record.expiresAt) {
-      emailOtpStore.delete(cleanEmail);
+      await redisCache.delDistributed(otpRedisKey(cleanEmail));
       throw new AppError('The verification code has expired. Please request a new code.', 400, 'OTP_EXPIRED');
     }
 
@@ -76,7 +76,7 @@ export class AuthService implements IAuthModule {
     }
 
     // OTP Verified successfully!
-    emailOtpStore.delete(cleanEmail);
+    await redisCache.delDistributed(otpRedisKey(cleanEmail));
     return { success: true };
   }
 
@@ -133,14 +133,13 @@ export class AuthService implements IAuthModule {
         })
         .returning();
 
-      // 2. Insert into PostgreSQL farmer_profiles table
+      // 2. Insert into PostgreSQL farmer_profiles table (country/location optional)
       await db
         .insert(farmerProfiles)
         .values({
           userId: uid,
           fullName,
           phoneNumber: phone,
-          province: 'Punjab',
           preferredLanguage: 'en',
         })
         .onConflictDoUpdate({

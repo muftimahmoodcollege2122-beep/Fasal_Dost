@@ -1,15 +1,103 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
     }
-    match /listings/{listingId} {
-      allow read: if true;
-      allow create, update, delete: if request.auth != null;
+
+    function incoming() {
+      return request.resource.data;
     }
-    match /scans/{scanId} {
-      allow read, write: if request.auth != null;
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidClientPreferences(data) {
+      return data.keys().hasAll([
+          'uid',
+          'preferredLanguage',
+          'themeMode',
+          'ttsEnabled',
+          'notificationsEnabled',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'preferredLanguage',
+          'themeMode',
+          'ttsEnabled',
+          'notificationsEnabled',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.preferredLanguage is string
+        && data.preferredLanguage.size() >= 2
+        && data.preferredLanguage.size() <= 16
+        && data.themeMode is string
+        && data.themeMode in ['light', 'dark']
+        && data.ttsEnabled is bool
+        && data.notificationsEnabled is bool
+        && data.updatedAt == request.time;
+    }
+
+    // Read-only startup connection probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Scoped Firestore purpose: per-user lightweight UI preferences only
+    match /client_preferences/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidClientPreferences(incoming());
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidClientPreferences(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'preferredLanguage',
+          'themeMode',
+          'ttsEnabled',
+          'notificationsEnabled',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Canonical business collections live exclusively in PostgreSQL — forbid Firestore writes/reads
+    match /users/{id} {
+      allow read, write: if false;
+    }
+    match /listings/{id} {
+      allow read, write: if false;
+    }
+    match /scans/{id} {
+      allow read, write: if false;
+    }
+    match /farms/{id} {
+      allow read, write: if false;
+    }
+    match /subscriptions/{id} {
+      allow read, write: if false;
     }
   }
 }

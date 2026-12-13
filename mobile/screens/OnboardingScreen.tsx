@@ -24,8 +24,9 @@ import {
   AlertCircle,
   Globe,
 } from 'lucide-react-native';
-import { Language, PROVINCES, SUPPORTED_LANGUAGES } from '../utils/i18n';
+import { Language, SUPPORTED_LANGUAGES, normalizeLanguage, t } from '../utils/i18n';
 import { saveFarmerProfile, setLang } from '../utils/store';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function OnboardingScreen({
   currentLang,
@@ -36,189 +37,26 @@ export function OnboardingScreen({
   onLanguageChange: (lang: Language) => void;
   onComplete: () => void;
 }) {
+  const { palette } = useAppTheme();
   const [step, setStep] = useState(1);
-  const [selectedLanguage, setSelectedLanguage] = useState<Language>(currentLang);
+  const [selectedLanguage, setSelectedLanguage] = useState<Language>(
+    normalizeLanguage(currentLang)
+  );
 
   const handleSelectLanguage = (langCode: Language) => {
-    setSelectedLanguage(langCode);
-    setLang(langCode);
-    onLanguageChange(langCode);
+    const norm = normalizeLanguage(langCode);
+    setSelectedLanguage(norm);
+    setLang(norm);
+    onLanguageChange(norm);
   };
 
-  const activeLang = selectedLanguage || currentLang || 'en';
-
-  const txts: Record<Language, any> = {
-    ur: {
-      title: 'کسان پروفائل سیٹ اپ',
-      step1Heading: 'اپنی زبان منتخب کریں',
-      step1Sub: 'زرعی مشوروں اور ایپ کے استعمال کے لیے اپنی پسندیدہ زبان کا انتخاب کریں',
-      step2Heading: 'آپ کا نام کیا ہے؟',
-      step2Sub: 'براہ کرم اپنا مکمل نام درج کریں',
-      step2Label: 'مکمل نام *',
-      step2Placeholder: 'مثلاً محمد طارق خان',
-      step2Help: 'آپ کا نام آپ کے پروفائل پر ظاہر ہوگا',
-      step3Heading: 'آپ کا موبائل نمبر',
-      step3Sub: 'بیماریوں کے الرٹ اور زرعی معلومات کے لیے فعال نمبر',
-      step3Label: 'موبائل نمبر *',
-      step3Placeholder: '0300 1234567',
-      step3Help: 'پاکستان کے تمام نیٹ ورکس پر کارآمد',
-      step4Heading: 'گاؤں اور فارم کا لوکیشن',
-      step4Sub: 'علاقائی موسم اور زرعی الرٹس کی معلومات کے لیے',
-      villageLabel: 'گاؤں / چک / علاقے کا نام *',
-      villagePlaceholder: 'مثلاً چک نمبر 204 آر بی، منانوالہ',
-      provinceLabel: 'صوبہ *',
-      districtLabel: 'ضلع *',
-      districtPlaceholder: 'مثلاً فیصل آباد',
-      tehsilLabel: 'تحصیل',
-      tehsilPlaceholder: 'مثلاً جڑانوالہ',
-      continueBtn: 'آگے بڑھیں',
-      finishBtn: 'سیٹ اپ مکمل کریں',
-      saving: 'سیٹ اپ مکمل ہو رہا ہے...',
-    },
-    en: {
-      title: 'Farmer Setup',
-      step1Heading: 'Select Your Language',
-      step1Sub: 'Choose your preferred language for advice and app interface',
-      step2Heading: 'What is your Name?',
-      step2Sub: 'Please enter your full name',
-      step2Label: 'Full Name *',
-      step2Placeholder: 'e.g. Muhammad Tariq Khan',
-      step2Help: 'Your name will appear on your farmer profile',
-      step3Heading: 'Your Mobile Number',
-      step3Sub: 'Active contact number for crop disease advisories',
-      step3Label: 'Mobile Number *',
-      step3Placeholder: '0300 1234567',
-      step3Help: 'Supports all active mobile networks',
-      step4Heading: 'Village & Farm Location',
-      step4Sub: 'Locate your farm for tailored regional disease alerts',
-      villageLabel: 'Village / Chak / Area Name *',
-      villagePlaceholder: 'e.g. Chak 204 RB, Manawala',
-      provinceLabel: 'Province *',
-      districtLabel: 'District *',
-      districtPlaceholder: 'e.g. Faisalabad',
-      tehsilLabel: 'Tehsil',
-      tehsilPlaceholder: 'e.g. Jaranwala',
-      continueBtn: 'Continue',
-      finishBtn: 'Complete Setup & Enter App',
-      saving: 'Finalizing Setup...',
-    },
-    zh: {
-      title: '农户设置',
-      step1Heading: '选择您的语言',
-      step1Sub: '选择您希望的农艺建议和界面语言',
-      step2Heading: '您的姓名是什么？',
-      step2Sub: '请输入您的完整姓名',
-      step2Label: '完整姓名 *',
-      step2Placeholder: '例如：张伟',
-      step2Help: '您的姓名将显示在农户主页中',
-      step3Heading: '您的手机号码',
-      step3Sub: '用于接收病虫害预警',
-      step3Label: '手机号码 *',
-      step3Placeholder: '0300 1234567',
-      step3Help: '支持所有主要移动网络',
-      step4Heading: '村庄与农场位置',
-      step4Sub: '定位农场以获取区域预警和天气',
-      villageLabel: '村庄 / 区域名称 *',
-      villagePlaceholder: '例如：曼纳瓦拉',
-      provinceLabel: '省份 *',
-      districtLabel: '地区/县 *',
-      districtPlaceholder: '例如：费萨拉巴德',
-      tehsilLabel: '乡镇/街道',
-      tehsilPlaceholder: '例如：贾兰瓦拉',
-      continueBtn: '继续',
-      finishBtn: '完成设置并进入',
-      saving: '正在完成设置...',
-    },
-    hi: {
-      title: 'किसान सेटअप',
-      step1Heading: 'अपनी भाषा चुनें',
-      step1Sub: 'कृषि सलाह और इंटरफेस के लिए अपनी भाषा चुनें',
-      step2Heading: 'आपका नाम क्या है?',
-      step2Sub: 'कृपया अपना पूरा नाम दर्ज करें',
-      step2Label: 'पूरा नाम *',
-      step2Placeholder: 'उदा. मोहम्मद तारिक खान',
-      step2Help: 'आपका नाम किसान प्रोफाइल पर दिखाई देगा',
-      step3Heading: 'आपका मोबाइल नंबर',
-      step3Sub: 'फसल सलाह के लिए सक्रिय नंबर',
-      step3Label: 'मोबाइल नंबर *',
-      step3Placeholder: '0300 1234567',
-      step3Help: 'सभी मोबाइल नेटवर्क पर चालू',
-      step4Heading: 'गांव और खेत का स्थान',
-      step4Sub: 'स्थानीय मौसम और सलाह प्राप्त करने के लिए स्थान दर्ज करें',
-      villageLabel: 'गांव / क्षेत्र का नाम *',
-      villagePlaceholder: 'उदा. मनावाला',
-      provinceLabel: 'प्रांत / राज्य *',
-      districtLabel: 'जिला *',
-      districtPlaceholder: 'उदा. फैसलाबाद',
-      tehsilLabel: 'तहसील',
-      tehsilPlaceholder: 'उदा. जरांवाला',
-      continueBtn: 'आगे बढ़ें',
-      finishBtn: 'सेटअप पूरा करें',
-      saving: 'अंतिम रूप दिया जा रहा है...',
-    },
-    es: {
-      title: 'Configuración de Agricultor',
-      step1Heading: 'Seleccione su idioma',
-      step1Sub: 'Elija su idioma preferido para consejos e interfaz',
-      step2Heading: '¿Cuál es su nombre?',
-      step2Sub: 'Ingrese su nombre completo',
-      step2Label: 'Nombre completo *',
-      step2Placeholder: 'ej. Muhammad Tariq Khan',
-      step2Help: 'Su nombre aparecerá en su perfil de agricultor',
-      step3Heading: 'Su número de teléfono móvil',
-      step3Sub: 'Contacto para alertas agrícolas',
-      step3Label: 'Número de teléfono *',
-      step3Placeholder: '0300 1234567',
-      step3Help: 'Soporta redes móviles',
-      step4Heading: 'Ubicación de la finca',
-      step4Sub: 'Para datos climáticos y alertas regionales',
-      villageLabel: 'Nombre de la aldea / zona *',
-      villagePlaceholder: 'ej. Manawala',
-      provinceLabel: 'Provincia *',
-      districtLabel: 'Distrito *',
-      districtPlaceholder: 'ej. Faisalabad',
-      tehsilLabel: 'Municipio',
-      tehsilPlaceholder: 'ej. Jaranwala',
-      continueBtn: 'Continuar',
-      finishBtn: 'Completar e ingresar',
-      saving: 'Finalizando...',
-    },
-    ar: {
-      title: 'إعداد المزارع',
-      step1Heading: 'اختر لغتك المفضلة',
-      step1Sub: 'اختر اللغة المناسبة للحصول على الإرشادات والواجهة',
-      step2Heading: 'ما هو اسمك؟',
-      step2Sub: 'يرجى إدخال اسمك الكامل',
-      step2Label: 'الاسم الكامل *',
-      step2Placeholder: 'مثال: محمد طارق خان',
-      step2Help: 'سيظهر اسمك في ملفك الشخصي',
-      step3Heading: 'رقم هاتفك المحمول',
-      step3Sub: 'رقم اتصال لتنبيهات أمراض المحاصيل',
-      step3Label: 'رقم الهاتف المحمول *',
-      step3Placeholder: '0300 1234567',
-      step3Help: 'يدعم جميع شبكات الهاتف المحمول',
-      step4Heading: 'موقع المزرعة والقرية',
-      step4Sub: 'تحديد موقع مزرعتك للحصول على التنبيهات الإقليمية',
-      villageLabel: 'اسم القرية / المنطقة *',
-      villagePlaceholder: 'مثال: ماناولا',
-      provinceLabel: 'المحافظة / الإقليم *',
-      districtLabel: 'المنطقة *',
-      districtPlaceholder: 'مثال: فيصل آباد',
-      tehsilLabel: 'المركز / النواحي',
-      tehsilPlaceholder: 'مثال: جرانوالا',
-      continueBtn: 'متابعة',
-      finishBtn: 'إكمال الإعداد والدخول',
-      saving: 'جاري إنهاء الإعداد...',
-    },
-  };
-
-  const tVal = txts[activeLang] || txts.en;
+  const activeLang = normalizeLanguage(selectedLanguage || currentLang || 'en');
 
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [province, setProvince] = useState('Punjab');
+  const [countryName, setCountryName] = useState('');
+  const [regionName, setRegionName] = useState('');
   const [district, setDistrict] = useState('');
-  const [tehsil, setTehsil] = useState('');
   const [villageArea, setVillageArea] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -227,33 +65,22 @@ export function OnboardingScreen({
     setErrorMsg('');
     if (step === 1) {
       if (!selectedLanguage) {
-        setErrorMsg('Please select your preferred language.');
+        setErrorMsg(t('selectLangErr', activeLang));
         return false;
       }
       return true;
     }
     if (step === 2) {
       if (!fullName.trim() || fullName.trim().length < 2) {
-        setErrorMsg('Please enter your full name.');
+        setErrorMsg(t('enterFullNameErr', activeLang));
         return false;
       }
       return true;
     }
     if (step === 3) {
       const cleanPhone = phoneNumber.replace(/[\s-]/g, '');
-      if (!cleanPhone || cleanPhone.length < 10) {
-        setErrorMsg('Please enter a valid active mobile phone number.');
-        return false;
-      }
-      return true;
-    }
-    if (step === 4) {
-      if (!villageArea.trim()) {
-        setErrorMsg('Please enter your village, town, or local area.');
-        return false;
-      }
-      if (!district.trim()) {
-        setErrorMsg('Please enter your district.');
+      if (!cleanPhone || cleanPhone.length < 7) {
+        setErrorMsg(t('enterValidPhoneErr', activeLang));
         return false;
       }
       return true;
@@ -266,7 +93,7 @@ export function OnboardingScreen({
     if (step < 4) {
       setStep((s) => s + 1);
     } else {
-      await handleFinishOnboarding();
+      await handleFinishOnboarding(false);
     }
   };
 
@@ -275,23 +102,30 @@ export function OnboardingScreen({
     if (step > 1) setStep((s) => s - 1);
   };
 
-  const handleFinishOnboarding = async () => {
+  const handleFinishOnboarding = async (skipLocation = false) => {
     setSubmitting(true);
     setErrorMsg('');
     try {
-      setLang(selectedLanguage as Language);
+      setLang(activeLang);
+      const labelParts = skipLocation
+        ? []
+        : [villageArea.trim(), district.trim(), regionName.trim(), countryName.trim()].filter(
+            Boolean
+          );
       await saveFarmerProfile({
         name: fullName.trim(),
         phone: phoneNumber.trim(),
-        province,
-        district: district.trim(),
-        tehsil: tehsil.trim(),
-        village: villageArea.trim(),
+        preferredLanguage: activeLang,
+        locationSkipped: skipLocation,
+        residenceLabel: labelParts.length > 0 ? labelParts.join(', ') : null,
+        province: skipLocation ? '' : regionName.trim(),
+        district: skipLocation ? '' : district.trim(),
+        village: skipLocation ? '' : villageArea.trim(),
         savedAt: new Date().toISOString(),
       });
       onComplete();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to save information. Please try again.');
+      setErrorMsg(err?.message || t('saveSetupErr', activeLang));
     } finally {
       setSubmitting(false);
     }
@@ -299,26 +133,31 @@ export function OnboardingScreen({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.contentContainer}
       keyboardShouldPersistTaps="handled"
     >
       <View>
         {/* Top Bar */}
-        <View style={styles.header}>
+        <View style={[styles.header, { borderBottomColor: palette.border }]}>
           {step > 1 ? (
-            <TouchableOpacity style={styles.backBtn} onPress={handlePrev}>
-              <ArrowLeft size={16} color="#334155" />
+            <TouchableOpacity
+              style={[styles.backBtn, { backgroundColor: palette.bg, borderColor: palette.border }]}
+              onPress={handlePrev}
+            >
+              <ArrowLeft size={16} color={palette.iconColor} />
             </TouchableOpacity>
           ) : (
-            <View style={styles.fdBadge}>
-              <Text style={styles.fdBadgeText}>FD</Text>
+            <View style={[styles.fdBadge, { backgroundColor: palette.btnBg }]}>
+              <Text style={[styles.fdBadgeText, { color: palette.btnText }]}>FD</Text>
             </View>
           )}
-          <Text style={styles.headerTitle}>
-            {tVal.title} · {step}/4
+          <Text style={[styles.headerTitle, { color: palette.text }]}>
+            {t('onboardingTitle', activeLang)} · {step}/4
           </Text>
-          <Text style={styles.pctText}>{Math.round((step / 4) * 100)}%</Text>
+          <Text style={[styles.pctText, { color: palette.textMuted }]}>
+            {Math.round((step / 4) * 100)}%
+          </Text>
         </View>
 
         {/* 4-Step Progress Bar */}
@@ -326,15 +165,23 @@ export function OnboardingScreen({
           {[1, 2, 3, 4].map((s) => (
             <View
               key={s}
-              style={[styles.progressSegment, s <= step && styles.progressSegmentActive]}
+              style={[
+                styles.progressSegment,
+                { backgroundColor: s <= step ? palette.btnBg : palette.border },
+              ]}
             />
           ))}
         </View>
 
         {errorMsg ? (
-          <View style={styles.errorBox}>
-            <AlertCircle size={16} color="#0f172a" />
-            <Text style={styles.errorText}>{errorMsg}</Text>
+          <View
+            style={[
+              styles.errorBox,
+              { backgroundColor: palette.surfaceMuted, borderColor: palette.borderStrong },
+            ]}
+          >
+            <AlertCircle size={16} color={palette.iconColor} />
+            <Text style={[styles.errorText, { color: palette.text }]}>{errorMsg}</Text>
           </View>
         ) : null}
 
@@ -342,33 +189,76 @@ export function OnboardingScreen({
         {step === 1 && (
           <View>
             <View style={styles.stepHeader}>
-              <View style={styles.stepIconBox}>
-                <Globe size={24} color="#0f172a" />
+              <View
+                style={[
+                  styles.stepIconBox,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Globe size={24} color={palette.iconColor} />
               </View>
-              <Text style={styles.stepTitle}>{tVal.step1Heading}</Text>
-              <Text style={styles.stepSub}>{tVal.step1Sub}</Text>
+              <Text style={[styles.stepTitle, { color: palette.text }]}>
+                {t('stepLangTitle', activeLang)}
+              </Text>
+              <Text style={[styles.stepSub, { color: palette.textMuted }]}>
+                {t('stepLangSub', activeLang)}
+              </Text>
             </View>
 
             <View style={styles.langGrid}>
               {SUPPORTED_LANGUAGES.map((langItem) => {
-                const isSelected = selectedLanguage === langItem.code;
+                const isSelected = activeLang === langItem.code;
                 return (
                   <TouchableOpacity
                     key={langItem.code}
-                    style={[styles.langCard, isSelected && styles.langCardSelected]}
+                    style={[
+                      styles.langCard,
+                      { backgroundColor: palette.bg, borderColor: palette.border },
+                      isSelected && {
+                        borderColor: palette.btnBg,
+                        backgroundColor: palette.btnBg,
+                      },
+                    ]}
                     onPress={() => handleSelectLanguage(langItem.code)}
                   >
                     <View style={styles.langTopRow}>
-                      <Text style={[styles.langName, isSelected && styles.langNameSelected]}>
+                      <Text
+                        style={[
+                          styles.langName,
+                          {
+                            color: isSelected
+                              ? palette.isDark
+                                ? '#525252'
+                                : '#cbd5e1'
+                              : palette.textMuted,
+                          },
+                        ]}
+                      >
                         {langItem.name}
                       </Text>
-                      {isSelected && <CheckCircle2 size={16} color="#ffffff" />}
+                      {isSelected && <CheckCircle2 size={16} color={palette.btnText} />}
                     </View>
-                    <Text style={[styles.langNative, isSelected && styles.textWhite]}>
+                    <Text
+                      style={[
+                        styles.langNative,
+                        { color: isSelected ? palette.btnText : palette.text },
+                      ]}
+                    >
                       {langItem.native}
                     </Text>
-                    <Text style={[styles.langPop, isSelected && styles.langPopSelected]}>
-                      {langItem.population}
+                    <Text
+                      style={[
+                        styles.langPop,
+                        {
+                          color: isSelected
+                            ? palette.isDark
+                              ? '#525252'
+                              : '#cbd5e1'
+                            : palette.textMuted,
+                        },
+                      ]}
+                    >
+                      {langItem.regionHint}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -381,26 +271,49 @@ export function OnboardingScreen({
         {step === 2 && (
           <View>
             <View style={styles.stepHeader}>
-              <View style={styles.stepIconBox}>
-                <User size={24} color="#0f172a" />
+              <View
+                style={[
+                  styles.stepIconBox,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <User size={24} color={palette.iconColor} />
               </View>
-              <Text style={styles.stepTitle}>{tVal.step2Heading}</Text>
-              <Text style={styles.stepSub}>{tVal.step2Sub}</Text>
+              <Text style={[styles.stepTitle, { color: palette.text }]}>
+                {t('onboardingStep2Heading', activeLang)}
+              </Text>
+              <Text style={[styles.stepSub, { color: palette.textMuted }]}>
+                {t('onboardingStep2Sub', activeLang)}
+              </Text>
             </View>
 
-            <View style={styles.formCard}>
-              <Text style={styles.inputLabel}>{tVal.step2Label}</Text>
-              <View style={styles.inputRow}>
-                <User size={16} color="#94a3b8" style={styles.inputIcon} />
+            <View
+              style={[
+                styles.formCard,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
+                {t('onboardingStep2Label', activeLang)}
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <User size={16} color={palette.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.textInput}
-                  placeholder={tVal.step2Placeholder}
-                  placeholderTextColor="#94a3b8"
+                  style={[styles.textInput, { color: palette.text }]}
+                  placeholder={t('onboardingStep2PH', activeLang)}
+                  placeholderTextColor={palette.textMuted}
                   value={fullName}
                   onChangeText={setFullName}
                 />
               </View>
-              <Text style={styles.helperText}>{tVal.step2Help}</Text>
+              <Text style={[styles.helperText, { color: palette.textMuted }]}>
+                {t('onboardingStep2Help', activeLang)}
+              </Text>
             </View>
           </View>
         )}
@@ -409,93 +322,153 @@ export function OnboardingScreen({
         {step === 3 && (
           <View>
             <View style={styles.stepHeader}>
-              <View style={styles.stepIconBox}>
-                <Phone size={24} color="#0f172a" />
+              <View
+                style={[
+                  styles.stepIconBox,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Phone size={24} color={palette.iconColor} />
               </View>
-              <Text style={styles.stepTitle}>{tVal.step3Heading}</Text>
-              <Text style={styles.stepSub}>{tVal.step3Sub}</Text>
+              <Text style={[styles.stepTitle, { color: palette.text }]}>
+                {t('onboardingStep3Heading', activeLang)}
+              </Text>
+              <Text style={[styles.stepSub, { color: palette.textMuted }]}>
+                {t('onboardingStep3Sub', activeLang)}
+              </Text>
             </View>
 
-            <View style={styles.formCard}>
-              <Text style={styles.inputLabel}>{tVal.step3Label}</Text>
-              <View style={styles.inputRow}>
-                <Phone size={16} color="#94a3b8" style={styles.inputIcon} />
+            <View
+              style={[
+                styles.formCard,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
+                {t('onboardingStep3Label', activeLang)}
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Phone size={16} color={palette.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.textInput}
-                  placeholder={tVal.step3Placeholder}
-                  placeholderTextColor="#94a3b8"
+                  style={[styles.textInput, { color: palette.text }]}
+                  placeholder={t('onboardingStep3PH', activeLang)}
+                  placeholderTextColor={palette.textMuted}
                   keyboardType="phone-pad"
                   value={phoneNumber}
                   onChangeText={setPhoneNumber}
                 />
               </View>
-              <Text style={styles.helperText}>{tVal.step3Help}</Text>
+              <Text style={[styles.helperText, { color: palette.textMuted }]}>
+                {t('onboardingStep3Help', activeLang)}
+              </Text>
             </View>
           </View>
         )}
 
-        {/* STEP 4: VILLAGE & FARM LOCATION */}
+        {/* STEP 4: OPTIONAL GLOBAL FARM LOCATION */}
         {step === 4 && (
           <View>
             <View style={styles.stepHeader}>
-              <View style={styles.stepIconBox}>
-                <MapPin size={24} color="#0f172a" />
+              <View
+                style={[
+                  styles.stepIconBox,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <MapPin size={24} color={palette.iconColor} />
               </View>
-              <Text style={styles.stepTitle}>{tVal.step4Heading}</Text>
-              <Text style={styles.stepSub}>{tVal.step4Sub}</Text>
+              <Text style={[styles.stepTitle, { color: palette.text }]}>
+                {t('onboardingStep4Heading', activeLang)}
+              </Text>
+              <Text style={[styles.stepSub, { color: palette.textMuted }]}>
+                {t('onboardingStep4Sub', activeLang)}
+              </Text>
             </View>
 
-            <View style={styles.formCard}>
-              <Text style={styles.inputLabel}>{tVal.villageLabel}</Text>
+            <View
+              style={[
+                styles.formCard,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
+                {t('countryLabel', activeLang)}
+              </Text>
               <TextInput
-                style={styles.simpleInput}
-                placeholder={tVal.villagePlaceholder}
-                placeholderTextColor="#94a3b8"
-                value={villageArea}
-                onChangeText={setVillageArea}
+                style={[
+                  styles.simpleInput,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    color: palette.text,
+                  },
+                ]}
+                placeholder={t('countryPH', activeLang)}
+                placeholderTextColor={palette.textMuted}
+                value={countryName}
+                onChangeText={setCountryName}
               />
 
-              <Text style={[styles.inputLabel, { marginTop: 12 }]}>{tVal.provinceLabel}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.provinceRow}
-              >
-                {PROVINCES.map((p) => {
-                  const active = province === p;
-                  return (
-                    <TouchableOpacity
-                      key={p}
-                      style={[styles.provinceChip, active && styles.provinceChipActive]}
-                      onPress={() => setProvince(p)}
-                    >
-                      <Text style={[styles.provinceText, active && styles.textWhite]}>
-                        {p}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <Text style={[styles.inputLabel, { marginTop: 12, color: palette.textSecondary }]}>
+                {t('regionLabel', activeLang)}
+              </Text>
+              <TextInput
+                style={[
+                  styles.simpleInput,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    color: palette.text,
+                  },
+                ]}
+                placeholder={t('regionPH', activeLang)}
+                placeholderTextColor={palette.textMuted}
+                value={regionName}
+                onChangeText={setRegionName}
+              />
 
-              <View style={styles.twoCol}>
+              <View style={[styles.twoCol, { marginTop: 12 }]}>
                 <View style={styles.colItem}>
-                  <Text style={styles.inputLabel}>{tVal.districtLabel}</Text>
+                  <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
+                    {t('districtLabel', activeLang)}
+                  </Text>
                   <TextInput
-                    style={styles.simpleInput}
-                    placeholder={tVal.districtPlaceholder}
-                    placeholderTextColor="#94a3b8"
+                    style={[
+                      styles.simpleInput,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        color: palette.text,
+                      },
+                    ]}
+                    placeholder={t('districtPH', activeLang)}
+                    placeholderTextColor={palette.textMuted}
                     value={district}
                     onChangeText={setDistrict}
                   />
                 </View>
                 <View style={styles.colItem}>
-                  <Text style={styles.inputLabel}>{tVal.tehsilLabel}</Text>
+                  <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>
+                    {t('areaLabel', activeLang)}
+                  </Text>
                   <TextInput
-                    style={styles.simpleInput}
-                    placeholder={tVal.tehsilPlaceholder}
-                    placeholderTextColor="#94a3b8"
-                    value={tehsil}
-                    onChangeText={setTehsil}
+                    style={[
+                      styles.simpleInput,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        color: palette.text,
+                      },
+                    ]}
+                    placeholder={t('areaPH', activeLang)}
+                    placeholderTextColor={palette.textMuted}
+                    value={villageArea}
+                    onChangeText={setVillageArea}
                   />
                 </View>
               </View>
@@ -504,28 +477,51 @@ export function OnboardingScreen({
         )}
       </View>
 
-      <TouchableOpacity
-        style={[styles.continueBtn, submitting && styles.disabledBtn]}
-        onPress={handleNext}
-        disabled={submitting}
-      >
-        {submitting ? (
-          <View style={styles.btnContent}>
-            <ActivityIndicator size="small" color="#ffffff" />
-            <Text style={styles.continueText}>{tVal.saving}</Text>
-          </View>
-        ) : step === 4 ? (
-          <View style={styles.btnContent}>
-            <Text style={styles.continueText}>{tVal.finishBtn}</Text>
-            <CheckCircle2 size={16} color="#ffffff" />
-          </View>
-        ) : (
-          <View style={styles.btnContent}>
-            <Text style={styles.continueText}>{tVal.continueBtn}</Text>
-            <ArrowRight size={16} color="#ffffff" />
-          </View>
-        )}
-      </TouchableOpacity>
+      <View style={{ gap: 8 }}>
+        <TouchableOpacity
+          style={[
+            styles.continueBtn,
+            { backgroundColor: palette.btnBg },
+            submitting && styles.disabledBtn,
+          ]}
+          onPress={handleNext}
+          disabled={submitting}
+        >
+          {submitting ? (
+            <View style={styles.btnContent}>
+              <ActivityIndicator size="small" color={palette.btnText} />
+              <Text style={[styles.continueText, { color: palette.btnText }]}>
+                {t('finalizingSetup', activeLang)}
+              </Text>
+            </View>
+          ) : step === 4 ? (
+            <View style={styles.btnContent}>
+              <Text style={[styles.continueText, { color: palette.btnText }]}>
+                {t('finishSetupBtn', activeLang)}
+              </Text>
+              <CheckCircle2 size={16} color={palette.btnText} />
+            </View>
+          ) : (
+            <View style={styles.btnContent}>
+              <Text style={[styles.continueText, { color: palette.btnText }]}>
+                {t('continueBtn', activeLang)}
+              </Text>
+              <ArrowRight size={16} color={palette.btnText} />
+            </View>
+          )}
+        </TouchableOpacity>
+
+        {step === 4 && !submitting ? (
+          <TouchableOpacity
+            style={{ paddingVertical: 10, alignItems: 'center' }}
+            onPress={() => handleFinishOnboarding(true)}
+          >
+            <Text style={{ fontSize: 13, fontWeight: '600', color: palette.textMuted }}>
+              {t('skipLocationBtn', activeLang)}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </ScrollView>
   );
 }

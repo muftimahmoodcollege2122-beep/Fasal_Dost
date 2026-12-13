@@ -15,8 +15,10 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import * as Updates from 'expo-updates';
 
-import { Language, isRTL } from './utils/i18n';
-import { getLang, setLang, setImage } from './utils/store';
+import { Language, isRTL, normalizeLanguage } from './utils/i18n';
+import { getLang, setLang, setImage, ThemeMode, getThemeMode, setThemeMode } from './utils/store';
+import { getThemePalette } from './utils/theme';
+import { ThemeContext } from './utils/ThemeContext';
 
 import { SplashScreen } from './screens/SplashScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
@@ -27,6 +29,7 @@ import { ResultScreen } from './screens/ResultScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { FarmerProfileScreen } from './screens/FarmerProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { BottomNav } from './components/BottomNav';
 
 export interface NavigationState {
   screen: string;
@@ -34,7 +37,9 @@ export interface NavigationState {
 }
 
 export default function App() {
-  const [lang, setLangState] = useState<Language>(() => getLang() || 'en');
+  const [lang, setLangState] = useState<Language>(() => normalizeLanguage(getLang()));
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => getThemeMode());
+  const palette = getThemePalette(themeMode);
   const [showSplash, setShowSplash] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(() => {
     try {
@@ -84,7 +89,17 @@ export default function App() {
   };
 
   const navigate = (screen: string, params: any = {}) => {
-    setHistoryStack((prev) => [...prev, { screen, params }]);
+    setHistoryStack((prev) => {
+      const top = prev[prev.length - 1];
+      if (
+        top &&
+        top.screen === screen &&
+        JSON.stringify(top.params || {}) === JSON.stringify(params || {})
+      ) {
+        return prev;
+      }
+      return [...prev, { screen, params }];
+    });
   };
 
   const goBack = () => {
@@ -95,8 +110,14 @@ export default function App() {
   };
 
   const handleLanguageChange = (newLang: Language) => {
-    setLangState(newLang);
-    setLang(newLang);
+    const norm = normalizeLanguage(newLang);
+    setLangState(norm);
+    setLang(norm);
+  };
+
+  const handleThemeChange = (mode: ThemeMode) => {
+    setThemeModeState(mode);
+    setThemeMode(mode);
   };
 
   const handleAuthSuccess = () => {
@@ -182,17 +203,24 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView
-      style={[
-        styles.container,
-        { direction: isRTL(lang) ? 'rtl' : 'ltr' } as any,
-      ]}
+    <ThemeContext.Provider
+      value={{
+        themeMode,
+        setThemeModeState: handleThemeChange,
+        palette,
+      }}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <SafeAreaView
+        style={[
+          styles.container,
+          { backgroundColor: palette.bg, direction: isRTL(lang) ? 'rtl' : 'ltr' } as any,
+        ]}
+      >
+        <StatusBar barStyle={palette.statusBarStyle} backgroundColor={palette.bg} />
 
       <View style={styles.screenArea}>
         {showSplash ? (
-          <SplashScreen durationMs={3000} onFinish={() => setShowSplash(false)} />
+          <SplashScreen lang={lang} durationMs={3000} onFinish={() => setShowSplash(false)} />
         ) : !hasCompletedOnboarding ? (
           <OnboardingScreen
             currentLang={lang}
@@ -201,6 +229,7 @@ export default function App() {
           />
         ) : !isAuthenticated ? (
           <AuthScreen
+            lang={lang}
             onSuccess={handleAuthSuccess}
             onSkip={handleAuthSuccess}
           />
@@ -268,7 +297,23 @@ export default function App() {
           </>
         )}
       </View>
-    </SafeAreaView>
+
+      {!showSplash &&
+        hasCompletedOnboarding &&
+        isAuthenticated &&
+        (currentNav.screen === 'Home' ||
+          currentNav.screen === 'History' ||
+          currentNav.screen === 'Settings' ||
+          (currentNav.screen === 'FarmerProfile' && !currentNav.params?.onboarding)) && (
+          <BottomNav
+            lang={lang}
+            activeScreen={currentNav.screen}
+            onNavigate={navigate}
+            onTakePhoto={captureImage}
+          />
+        )}
+      </SafeAreaView>
+    </ThemeContext.Provider>
   );
 }
 

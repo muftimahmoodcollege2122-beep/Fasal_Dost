@@ -5,13 +5,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { Sprout } from 'lucide-react';
+import { Language, t } from '../utils/i18n';
 
 interface SplashScreenProps {
+  lang?: Language;
   onFinish: () => void;
   durationMs?: number; // default 3000ms (3 seconds)
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({
+  lang = 'en',
   onFinish,
   durationMs = 3000,
 }) => {
@@ -69,7 +72,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
           }`}
         >
-          FasalDost
+          {t('appName', lang)}
         </h1>
 
         <p
@@ -77,7 +80,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
           }`}
         >
-          Guardian of Your Harvest
+          {t('tagline', lang)}
         </p>
       </div>
     </div>

@@ -26,8 +26,9 @@ import {
   Calendar,
   ChevronRight,
 } from 'lucide-react-native';
-import { Language, t } from '../utils/i18n';
+import { Language, t, normalizeLanguage, getLocalizedCropName } from '../utils/i18n';
 import { getHistory, clearHistory, deleteHistoryItem, HistoryItem } from '../utils/store';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function HistoryScreen({
   lang,
@@ -38,6 +39,7 @@ export function HistoryScreen({
   onNavigate: (screen: string, params?: any) => void;
   onBack: () => void;
 }) {
+  const { palette } = useAppTheme();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -72,11 +74,13 @@ export function HistoryScreen({
     setClearConfirmOpen(false);
   };
 
+  const normLang = normalizeLanguage(lang);
+
   const formatDate = (iso: string) => {
     if (!iso) return '';
     try {
       const d = new Date(iso);
-      return d.toLocaleDateString('en-US', {
+      return d.toLocaleDateString(normLang || 'en', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -88,30 +92,44 @@ export function HistoryScreen({
 
   const severityColor = (sev?: string) => {
     const s = sev?.toLowerCase();
-    if (s === 'high' || s === 'critical') return '#0f172a';
-    if (s === 'medium') return '#475569';
-    return '#64748b';
+    if (s === 'high' || s === 'critical') return palette.text;
+    if (s === 'medium') return palette.textSecondary;
+    return palette.textMuted;
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={styles.content}
+    >
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.headerBtn} onPress={onBack}>
-          <ArrowLeft size={16} color="#334155" />
+      <View style={[styles.header, { borderBottomColor: palette.border }]}>
+        <TouchableOpacity
+          style={[
+            styles.headerBtn,
+            { backgroundColor: palette.bg, borderColor: palette.border },
+          ]}
+          onPress={onBack}
+        >
+          <ArrowLeft size={16} color={palette.textSecondary} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleRow}>
-          <History size={16} color="#1e293b" />
-          <Text style={styles.headerTitle}>{t('history', lang)}</Text>
+          <History size={16} color={palette.text} />
+          <Text style={[styles.headerTitle, { color: palette.text }]}>
+            {t('history', lang)}
+          </Text>
         </View>
 
         {items.length > 0 ? (
           <TouchableOpacity
-            style={styles.headerBtn}
+            style={[
+              styles.headerBtn,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
             onPress={() => setClearConfirmOpen(true)}
           >
-            <Trash2 size={16} color="#334155" />
+            <Trash2 size={16} color={palette.textSecondary} />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
@@ -126,20 +144,39 @@ export function HistoryScreen({
         onRequestClose={() => setClearConfirmOpen(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalIconBox}>
-              <AlertTriangle size={24} color="#0f172a" />
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: palette.bg, borderColor: palette.border },
+            ]}
+          >
+            <View
+              style={[
+                styles.modalIconBox,
+                { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+              ]}
+            >
+              <AlertTriangle size={24} color={palette.text} />
             </View>
-            <Text style={styles.modalTitle}>{t('clearConfirm', lang)}</Text>
+            <Text style={[styles.modalTitle, { color: palette.text }]}>
+              {t('clearConfirm', lang)}
+            </Text>
             <View style={styles.modalBtnRow}>
-              <TouchableOpacity style={styles.modalConfirmBtn} onPress={handleClearAll}>
-                <Text style={styles.modalConfirmText}>{t('yes', lang)}</Text>
+              <TouchableOpacity
+                style={[styles.modalConfirmBtn, { backgroundColor: palette.btnBg }]}
+                onPress={handleClearAll}
+              >
+                <Text style={[styles.modalConfirmText, { color: palette.btnText }]}>
+                  {t('yes', lang)}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalCancelBtn}
+                style={[styles.modalCancelBtn, { borderColor: palette.border }]}
                 onPress={() => setClearConfirmOpen(false)}
               >
-                <Text style={styles.modalCancelText}>{t('cancel', lang)}</Text>
+                <Text style={[styles.modalCancelText, { color: palette.textSecondary }]}>
+                  {t('cancel', lang)}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -149,15 +186,24 @@ export function HistoryScreen({
       {/* Content */}
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color="#94a3b8" />
+          <ActivityIndicator size="large" color={palette.textMuted} />
         </View>
       ) : items.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <View style={styles.emptyIconBox}>
-            <Sprout size={32} color="#94a3b8" />
+          <View
+            style={[
+              styles.emptyIconBox,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <Sprout size={32} color={palette.textMuted} />
           </View>
-          <Text style={styles.emptyTitle}>{t('noHistory', lang)}</Text>
-          <Text style={styles.emptyDesc}>{t('noHistoryDesc', lang)}</Text>
+          <Text style={[styles.emptyTitle, { color: palette.text }]}>
+            {t('noHistory', lang)}
+          </Text>
+          <Text style={[styles.emptyDesc, { color: palette.textMuted }]}>
+            {t('noHistoryDesc', lang)}
+          </Text>
         </View>
       ) : (
         <View style={styles.listGap}>
@@ -169,34 +215,55 @@ export function HistoryScreen({
             return (
               <TouchableOpacity
                 key={item.id}
-                style={styles.card}
+                style={[
+                  styles.card,
+                  { backgroundColor: palette.bg, borderColor: palette.border },
+                ]}
                 onPress={() => openItem(item)}
                 activeOpacity={0.85}
               >
-                <View style={styles.thumbBox}>
-                  <Leaf size={20} color="#94a3b8" />
+                <View
+                  style={[
+                    styles.thumbBox,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Leaf size={20} color={palette.textMuted} />
                 </View>
 
                 <View style={styles.cardBody}>
                   <View style={styles.cardTitleRow}>
                     {isHealthy ? (
                       <>
-                        <CheckCircle2 size={14} color="#1e293b" />
-                        <Text style={styles.cardTitle} numberOfLines={1}>
+                        <CheckCircle2 size={14} color={palette.text} />
+                        <Text
+                          style={[styles.cardTitle, { color: palette.text }]}
+                          numberOfLines={1}
+                        >
                           {t('healthy', lang)}
                         </Text>
                       </>
                     ) : firstDisease ? (
                       <>
-                        <Bug size={14} color="#1e293b" />
-                        <Text style={styles.cardTitle} numberOfLines={1}>
-                          {firstDisease.disease_name_en}
+                        <Bug size={14} color={palette.text} />
+                        <Text
+                          style={[styles.cardTitle, { color: palette.text }]}
+                          numberOfLines={1}
+                        >
+                          {(normLang !== 'en' &&
+                          normalizeLanguage(item.result?.language) === normLang &&
+                          firstDisease.disease_name_localized) ||
+                            (normLang === 'ur' && firstDisease.disease_name_ur) ||
+                            firstDisease.disease_name_en}
                         </Text>
                       </>
                     ) : (
                       <>
-                        <Leaf size={14} color="#1e293b" />
-                        <Text style={styles.cardTitle} numberOfLines={1}>
+                        <Leaf size={14} color={palette.text} />
+                        <Text
+                          style={[styles.cardTitle, { color: palette.text }]}
+                          numberOfLines={1}
+                        >
                           {t('diagnosis', lang)}
                         </Text>
                       </>
@@ -215,23 +282,28 @@ export function HistoryScreen({
                   )}
 
                   {diseases.length > 1 && (
-                    <Text style={styles.multiText}>
+                    <Text style={[styles.multiText, { color: palette.textSecondary }]}>
                       +{diseases.length - 1} {t('multipleDetected', lang)}
                     </Text>
                   )}
 
                   {item.cropName ? (
                     <View style={styles.metaRow}>
-                      <Sprout size={12} color="#94a3b8" />
-                      <Text style={styles.cropText} numberOfLines={1}>
-                        {item.cropName}
+                      <Sprout size={12} color={palette.textMuted} />
+                      <Text
+                        style={[styles.cropText, { color: palette.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {getLocalizedCropName(item.cropName, lang)}
                       </Text>
                     </View>
                   ) : null}
 
                   <View style={styles.metaRow}>
-                    <Calendar size={12} color="#94a3b8" />
-                    <Text style={styles.dateText}>{formatDate(item.date)}</Text>
+                    <Calendar size={12} color={palette.textMuted} />
+                    <Text style={[styles.dateText, { color: palette.textMuted }]}>
+                      {formatDate(item.date)}
+                    </Text>
                   </View>
                 </View>
 
@@ -240,9 +312,9 @@ export function HistoryScreen({
                     style={styles.deleteBtn}
                     onPress={() => handleDeleteItem(item.id)}
                   >
-                    <Trash2 size={16} color="#94a3b8" />
+                    <Trash2 size={16} color={palette.textMuted} />
                   </TouchableOpacity>
-                  <ChevronRight size={16} color="#cbd5e1" />
+                  <ChevronRight size={16} color={palette.borderStrong} />
                 </View>
               </TouchableOpacity>
             );

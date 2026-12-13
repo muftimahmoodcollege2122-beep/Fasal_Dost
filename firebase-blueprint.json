@@ -1,56 +1,50 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "User farmer profile information",
+    "ClientPreferences": {
+      "title": "ClientPreferences",
+      "description": "Lightweight cross-device UI & notification preferences only. Canonical business records (users, farmer profiles, farms, diagnoses, subscriptions, listings) live exclusively in PostgreSQL.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "name": { "type": "string" },
-        "phone": { "type": "string" },
-        "email": { "type": "string" },
-        "province": { "type": "string" },
-        "district": { "type": "string" },
-        "tehsil": { "type": "string" },
-        "landSize": { "type": "string" },
-        "crops": { "type": "array" },
-        "createdAt": { "type": "string" }
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "ttsEnabled": {
+          "type": "boolean"
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid"]
-    },
-    "ProduceListing": {
-      "title": "ProduceListing",
-      "description": "Produce item posted on Kisan Market",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "farmerId": { "type": "string" },
-        "farmerName": { "type": "string" },
-        "farmerPhone": { "type": "string" },
-        "province": { "type": "string" },
-        "district": { "type": "string" },
-        "tehsil": { "type": "string" },
-        "cropName": { "type": "string" },
-        "quantity": { "type": "string" },
-        "unit": { "type": "string" },
-        "price": { "type": "string" },
-        "quality": { "type": "string" },
-        "description": { "type": "string" },
-        "imageBase64": { "type": "string" },
-        "status": { "type": "string" },
-        "createdAt": { "type": "string" }
-      },
-      "required": ["cropName", "quantity", "price"]
+      "required": [
+        "uid",
+        "preferredLanguage",
+        "themeMode",
+        "ttsEnabled",
+        "notificationsEnabled",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": "UserProfile",
-      "description": "User profile collection"
-    },
-    "/listings/{listingId}": {
-      "schema": "ProduceListing",
-      "description": "Marketplace produce listings"
+    "/client_preferences/{userId}": {
+      "schema": { "$ref": "#/entities/ClientPreferences" },
+      "description": "Scoped per-user UI preferences (theme, language, audio/notification toggles). Never stores farmer PII, farms, scans, listings, or subscriptions."
     }
   }
 }

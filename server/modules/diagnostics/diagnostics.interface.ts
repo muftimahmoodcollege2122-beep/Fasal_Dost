@@ -3,6 +3,31 @@
 // Diagnostics Module Defined Interface & Data Transfer Contracts
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { AdminHierarchyNode } from '../../../src/db/schema';
+
+export type ScanLocationSource =
+  | 'device_gps'
+  | 'image_exif_gps'
+  | 'registered_farm'
+  | 'manual_selection'
+  | 'unavailable';
+
+export interface ImageLocationRecordDto {
+  farmId?: number | null;
+  farmName?: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  countryCode: string | null;
+  adminAreas: AdminHierarchyNode[];
+  locationLabel?: string | null;
+  imageCapturedAt: string | null;
+  serverUploadedAt: string;
+  originalTimezoneOffset: string | null;
+  locationSource: ScanLocationSource;
+  userConsented: boolean;
+}
+
 export interface DiseaseDetailDto {
   disease_name_en: string;
   disease_name_ur?: string;
@@ -51,7 +76,24 @@ export interface DiagnosticResultDto {
     detail?: string;
   }>;
   language?: string;
+  farmId?: number | null;
+  location?: ImageLocationRecordDto;
   createdAt?: string;
+}
+
+export interface ScanLocationInputDto {
+  farmId?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracyMeters?: number | null;
+  countryCode?: string | null;
+  adminAreas?: AdminHierarchyNode[];
+  locationLabel?: string | null;
+  locationSource?: ScanLocationSource;
+  userConsented?: boolean;
+  imageCapturedAt?: string | null;
+  originalTimezoneOffset?: string | null;
+  exifMetadataPreserved?: Record<string, any> | null;
 }
 
 export interface ScanCropRequestDto {
@@ -60,6 +102,8 @@ export interface ScanCropRequestDto {
   language?: string;
   userId?: string;
   clientIp?: string;
+  farmId?: number | null;
+  location?: ScanLocationInputDto;
   province?: string;
   district?: string;
   apiKey?: string;

@@ -21,7 +21,7 @@ import {
   FileCheck,
   Check,
 } from 'lucide-react';
-import { Language, PROVINCES } from '../utils/i18n';
+import { Language } from '../utils/i18n';
 import { getFarmerProfile, verifyFarmerSeller } from '../utils/store';
 
 interface SellerVerificationScreenProps {
@@ -42,7 +42,7 @@ export const SellerVerificationScreen: React.FC<SellerVerificationScreenProps> =
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [cnicNumber, setCnicNumber] = useState('');
-  const [province, setProvince] = useState('Punjab');
+  const [province, setProvince] = useState('');
   const [district, setDistrict] = useState('');
   const [tehsil, setTehsil] = useState('');
   const [village, setVillage] = useState('');
@@ -472,31 +472,28 @@ export const SellerVerificationScreen: React.FC<SellerVerificationScreenProps> =
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
-                  Province *
+                  State / Province / Region *
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-xs font-bold focus:outline-hidden focus:border-neutral-900 cursor-pointer"
-                >
-                  {PROVINCES.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="e.g. State, Province, or Region"
+                  className="w-full h-10 px-3 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-xs font-semibold focus:outline-hidden focus:border-neutral-900"
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
-                  District *
+                  District / County / City *
                 </label>
                 <input
                   type="text"
                   required
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="e.g. Faisalabad"
+                  placeholder="e.g. County or District"
                   className="w-full h-10 px-3 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-xs font-semibold focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
@@ -505,20 +502,20 @@ export const SellerVerificationScreen: React.FC<SellerVerificationScreenProps> =
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
-                  Tehsil
+                  Municipality / Sub-region
                 </label>
                 <input
                   type="text"
                   value={tehsil}
                   onChange={(e) => setTehsil(e.target.value)}
-                  placeholder="e.g. Jaranwala"
+                  placeholder="Optional"
                   className="w-full h-10 px-3 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-xs font-semibold focus:outline-hidden focus:border-neutral-900"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-neutral-800 mb-1">
-                  Land Size (Acres)
+                  Land Size (Acres / Ha)
                 </label>
                 <input
                   type="text"

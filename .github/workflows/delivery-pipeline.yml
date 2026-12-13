@@ -1,0 +1,223 @@
+name: FasalDost Delivery System (Mobile + Web CDN + Backend CI/CD)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_track:
+        description: Delivery track to execute
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - mobile
+          - web
+          - backend
+      eas_mode:
+        description: Mobile delivery action (auto = OTA for JS, Build for native changes)
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - ota
+          - build
+
+concurrency:
+  group: fasaldost-delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web: ${{ steps.filter.outputs.web }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      mobile_native: ${{ steps.filter.outputs.mobile_native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Determine affected delivery tracks
+        id: filter
+        run: |
+          TARGET="${{ github.event.inputs.target_track || 'all' }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=$([ "$TARGET" = "all" ] || [ "$TARGET" = "backend" ] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "web=$([ "$TARGET" = "all" ] || [ "$TARGET" = "web" ] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "mobile=$([ "$TARGET" = "all" ] || [ "$TARGET" = "mobile" ] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "mobile_native=$([ "${{ github.event.inputs.eas_mode }}" = "build" ] && echo true || echo false)" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git diff --name-only --cached)
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          if echo "$CHANGED" | grep -qE '^(server/|src/db/|drizzle/|shared/|scripts/|server\.ts|Dockerfile|package\.json)'; then
+            echo "backend=true" >> $GITHUB_OUTPUT
+          else
+            echo "backend=false" >> $GITHUB_OUTPUT
+          fi
+
+          if echo "$CHANGED" | grep -qE '^(src/|public/|index\.html|vite\.config\.ts|package\.json)'; then
+            echo "web=true" >> $GITHUB_OUTPUT
+          else
+            echo "web=false" >> $GITHUB_OUTPUT
+          fi
+
+          if echo "$CHANGED" | grep -qE '^mobile/'; then
+            echo "mobile=true" >> $GITHUB_OUTPUT
+          else
+            echo "mobile=false" >> $GITHUB_OUTPUT
+          fi
+
+          if echo "$CHANGED" | grep -qE '^mobile/(app\.json|eas\.json|package\.json)'; then
+            echo "mobile_native=true" >> $GITHUB_OUTPUT
+          else
+            echo "mobile_native=false" >> $GITHUB_OUTPUT
+          fi
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Track 1: Backend (NestJS + CI/CD — Rolling Deploy + Safe DB Migrations)
+  # ───────────────────────────────────────────────────────────────────────────
+  backend-deploy:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx tsx --test tests/unit/architecture-hardening.test.ts
+      - run: npx vitest run tests/unit/global-geography.test.ts tests/unit/search.test.ts
+
+      - name: Verify production container image builds cleanly
+        run: docker build -t fasaldost-backend:${{ github.sha }} .
+
+      - name: Run compatible forward Drizzle migrations (when DATABASE_URL is configured)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.DATABASE_URL != ''
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SQL_SSL: ${{ secrets.SQL_SSL || 'true' }}
+        run: npm run db:migrate
+
+      - name: Trigger rolling backend deployment and verify /api/health
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.BACKEND_ROLLING_DEPLOY_WEBHOOK != ''
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.BACKEND_ROLLING_DEPLOY_WEBHOOK }}
+          DEPLOY_TOKEN: ${{ secrets.BACKEND_DEPLOY_TOKEN }}
+          HEALTH_URL: ${{ secrets.BACKEND_HEALTHCHECK_URL }}
+        run: |
+          curl -fsSL -X POST "$DEPLOY_WEBHOOK" \
+            -H "Authorization: Bearer $DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"sha\":\"${{ github.sha }}\",\"strategy\":\"rolling\"}"
+          if [ -n "$HEALTH_URL" ]; then
+            for i in $(seq 1 15); do
+              if curl -fsSL "$HEALTH_URL"; then exit 0; fi
+              sleep 5
+            done
+            exit 1
+          fi
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Track 2: Web (Vite Build + CDN Deployment)
+  # ───────────────────────────────────────────────────────────────────────────
+  web-cdn-deploy:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Build production web bundle + version stamp
+        env:
+          VITE_CDN_BASE_URL: ${{ vars.VITE_CDN_BASE_URL || '/' }}
+          BUILD_ID: ${{ github.sha }}
+        run: npm run build:web
+
+      - name: Verify dist/version.json and stamped service worker exist
+        run: |
+          test -f dist/index.html
+          test -f dist/version.json
+          test -f dist/sw.js
+          ! grep -q '__BUILD_ID__' dist/sw.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fasaldost-web-dist
+          path: dist/
+
+      - name: Publish updated bundle to Web CDN / domain
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.WEB_CDN_DEPLOY_WEBHOOK != ''
+        env:
+          WEB_CDN_DEPLOY_WEBHOOK: ${{ secrets.WEB_CDN_DEPLOY_WEBHOOK }}
+          WEB_CDN_DEPLOY_TOKEN: ${{ secrets.WEB_CDN_DEPLOY_TOKEN }}
+        run: |
+          curl -fsSL -X POST "$WEB_CDN_DEPLOY_WEBHOOK" \
+            -H "Authorization: Bearer $WEB_CDN_DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"sha\":\"${{ github.sha }}\",\"channel\":\"web-cdn\"}"
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Track 3: Android and iOS (EAS Build + EAS Update OTA)
+  # ───────────────────────────────────────────────────────────────────────────
+  mobile-eas-delivery:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: expo/expo-github-action@v8
+        if: secrets.EXPO_TOKEN != ''
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm install --legacy-peer-deps
+
+      - name: Publish store binaries when native/config changed (EAS Build)
+        if: |
+          github.ref == 'refs/heads/main' &&
+          github.event_name != 'pull_request' &&
+          secrets.EXPO_TOKEN != '' &&
+          (github.event.inputs.eas_mode == 'build' || (github.event.inputs.eas_mode != 'ota' && needs.detect-changes.outputs.mobile_native == 'true'))
+        run: eas build --platform all --profile production --non-interactive --no-wait
+
+      - name: Publish compatible JS OTA update (EAS Update)
+        if: |
+          github.ref == 'refs/heads/main' &&
+          github.event_name != 'pull_request' &&
+          secrets.EXPO_TOKEN != '' &&
+          github.event.inputs.eas_mode != 'build' &&
+          needs.detect-changes.outputs.mobile_native != 'true'
+        run: eas update --channel production --non-interactive --message "Release ${{ github.sha }}"

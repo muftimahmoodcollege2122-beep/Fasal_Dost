@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // mobile/screens/HomeScreen.tsx
-// Main Landing Screen for FasalDost (Clean Monochrome Minimalist Design)
+// Main Landing Screen for FasalDost (Clean Monochrome Day/Night Theme)
 // Identical to src/screens/HomeScreen.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -13,8 +13,6 @@ import {
   ScrollView,
 } from 'react-native';
 import {
-  History,
-  Settings,
   Sprout,
   Camera,
   Image as ImageIcon,
@@ -23,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { Language, t } from '../utils/i18n';
 import { getFarmerProfile, isProfileComplete } from '../utils/store';
+import { useAppTheme } from '../utils/ThemeContext';
 
 export function HomeScreen({
   lang,
@@ -35,6 +34,7 @@ export function HomeScreen({
   onPickImage?: () => void;
   onCaptureImage?: () => void;
 }) {
+  const { palette } = useAppTheme();
   const [farmerName, setFarmerName] = useState('');
 
   useEffect(() => {
@@ -52,105 +52,144 @@ export function HomeScreen({
   }, []);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: palette.bg }]}
+      contentContainerStyle={styles.content}
+    >
       {/* Top Bar matching Web */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { borderBottomColor: palette.border }]}>
         <View style={styles.brandRow}>
-          <View style={styles.fdBadge}>
-            <Text style={styles.fdBadgeText}>FD</Text>
+          <View style={[styles.fdBadge, { backgroundColor: palette.btnBg }]}>
+            <Text style={[styles.fdBadgeText, { color: palette.btnText }]}>FD</Text>
           </View>
           <View>
-            <Text style={styles.brandTitle}>{t('appName', lang)}</Text>
-            <Text style={styles.brandSub}>{t('agritechAi', lang)}</Text>
+            <Text style={[styles.brandTitle, { color: palette.text }]}>
+              {t('appName', lang)}
+            </Text>
+            <Text style={[styles.brandSub, { color: palette.textMuted }]}>
+              {t('agritechAi', lang)}
+            </Text>
           </View>
-        </View>
-
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => onNavigate('History')}
-          >
-            <History size={16} color="#334155" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => onNavigate('Settings')}
-          >
-            <Settings size={16} color="#334155" />
-          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Hero Card matching Web */}
-      <View style={styles.heroCard}>
-        <View>
-          <View style={styles.heroHeadingRow}>
-            <Sprout size={20} color="#0f172a" />
-            <Text style={styles.heroTitle}>{t('appName', lang)}</Text>
+      {/* Centered Hero Card matching Web */}
+      <View style={styles.heroMidWrap}>
+        <View style={[styles.heroCard, { backgroundColor: palette.bg }]}>
+          <View>
+            <View style={styles.heroHeadingRow}>
+              <Sprout size={20} color={palette.iconColor} />
+              <Text style={[styles.heroTitle, { color: palette.text }]}>
+                {t('appName', lang)}
+              </Text>
+            </View>
+
+            {farmerName ? (
+              <Text style={[styles.welcomeBack, { color: palette.textSecondary }]}>
+                {t('welcomeBack', lang)}, {farmerName}
+              </Text>
+            ) : null}
+
+            <Text style={[styles.heroSub, { color: palette.textMuted }]}>
+              {t('subtitle', lang)}
+            </Text>
           </View>
 
-          {farmerName ? (
-            <Text style={styles.welcomeBack}>
-              {t('welcomeBack', lang)}, {farmerName}
-            </Text>
-          ) : null}
+          <View style={styles.ctaGap}>
+            <TouchableOpacity
+              style={[styles.primaryCta, { backgroundColor: palette.btnBg }]}
+              onPress={() => (onCaptureImage ? onCaptureImage() : onNavigate('Scan'))}
+              activeOpacity={0.85}
+            >
+              <Camera size={16} color={palette.btnText} />
+              <Text style={[styles.primaryCtaText, { color: palette.btnText }]}>
+                {t('takePhoto', lang)}
+              </Text>
+            </TouchableOpacity>
 
-          <Text style={styles.heroSub}>{t('subtitle', lang)}</Text>
-        </View>
-
-        <View style={styles.ctaGap}>
-          <TouchableOpacity
-            style={styles.primaryCta}
-            onPress={() => (onCaptureImage ? onCaptureImage() : onNavigate('Scan'))}
-            activeOpacity={0.85}
-          >
-            <Camera size={16} color="#ffffff" />
-            <Text style={styles.primaryCtaText}>{t('takePhoto', lang)}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.secondaryCta}
-            onPress={() => (onPickImage ? onPickImage() : onNavigate('Scan'))}
-            activeOpacity={0.85}
-          >
-            <ImageIcon size={16} color="#334155" />
-            <Text style={styles.secondaryCtaText}>{t('uploadPhoto', lang)}</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.secondaryCta,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+              onPress={() => (onPickImage ? onPickImage() : onNavigate('Scan'))}
+              activeOpacity={0.85}
+            >
+              <ImageIcon size={16} color={palette.textSecondary} />
+              <Text style={[styles.secondaryCtaText, { color: palette.text }]}>
+                {t('uploadPhoto', lang)}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       {/* How It Works Card matching Web */}
-      <View style={styles.howCard}>
-        <Text style={styles.howHeading}>{t('howItWorks', lang)}</Text>
+      <View
+        style={[
+          styles.howCard,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.howHeading, { color: palette.text }]}>
+          {t('howItWorks', lang)}
+        </Text>
 
         <View style={styles.howSteps}>
           <View style={styles.howRow}>
-            <View style={styles.howIconBox}>
-              <Camera size={16} color="#0f172a" />
+            <View
+              style={[
+                styles.howIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <Camera size={16} color={palette.iconColor} />
             </View>
             <View style={styles.howTextWrap}>
-              <Text style={styles.howTitle}>{t('step1Title', lang)}</Text>
-              <Text style={styles.howDesc}>{t('step1Desc', lang)}</Text>
+              <Text style={[styles.howTitle, { color: palette.text }]}>
+                {t('step1Title', lang)}
+              </Text>
+              <Text style={[styles.howDesc, { color: palette.textMuted }]}>
+                {t('step1Desc', lang)}
+              </Text>
             </View>
           </View>
 
           <View style={styles.howRow}>
-            <View style={styles.howIconBox}>
-              <Sparkles size={16} color="#0f172a" />
+            <View
+              style={[
+                styles.howIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <Sparkles size={16} color={palette.iconColor} />
             </View>
             <View style={styles.howTextWrap}>
-              <Text style={styles.howTitle}>{t('step2Title', lang)}</Text>
-              <Text style={styles.howDesc}>{t('step2Desc', lang)}</Text>
+              <Text style={[styles.howTitle, { color: palette.text }]}>
+                {t('step2Title', lang)}
+              </Text>
+              <Text style={[styles.howDesc, { color: palette.textMuted }]}>
+                {t('step2Desc', lang)}
+              </Text>
             </View>
           </View>
 
           <View style={styles.howRow}>
-            <View style={styles.howIconBox}>
-              <ShieldCheck size={16} color="#0f172a" />
+            <View
+              style={[
+                styles.howIconBox,
+                { backgroundColor: palette.bg, borderColor: palette.border },
+              ]}
+            >
+              <ShieldCheck size={16} color={palette.iconColor} />
             </View>
             <View style={styles.howTextWrap}>
-              <Text style={styles.howTitle}>{t('step3Title', lang)}</Text>
-              <Text style={styles.howDesc}>{t('step3Desc', lang)}</Text>
+              <Text style={[styles.howTitle, { color: palette.text }]}>
+                {t('step3Title', lang)}
+              </Text>
+              <Text style={[styles.howDesc, { color: palette.textMuted }]}>
+                {t('step3Desc', lang)}
+              </Text>
             </View>
           </View>
         </View>
@@ -161,7 +200,7 @@ export function HomeScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#ffffff' },
-  content: { padding: 16, paddingBottom: 32, gap: 20 },
+  content: { flexGrow: 1, padding: 16, paddingBottom: 32, gap: 20 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -183,30 +222,33 @@ const styles = StyleSheet.create({
   fdBadgeText: { color: '#ffffff', fontWeight: '800', fontSize: 12 },
   brandTitle: { fontSize: 14, fontWeight: '800', color: '#0f172a', lineHeight: 16 },
   brandSub: { fontSize: 10, fontWeight: '600', color: '#94a3b8', marginTop: 2 },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
+  heroMidWrap: {
+    flex: 1,
     justifyContent: 'center',
+    paddingVertical: 8,
   },
   heroCard: {
     padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     backgroundColor: '#ffffff',
     gap: 16,
   },
-  heroHeadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  heroHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
   heroTitle: { fontSize: 24, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
-  welcomeBack: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 },
-  heroSub: { fontSize: 12, color: '#64748b', lineHeight: 18 },
-  ctaGap: { gap: 10, paddingTop: 4 },
+  welcomeBack: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  heroSub: { fontSize: 12, color: '#64748b', lineHeight: 18, textAlign: 'center' },
+  ctaGap: { width: '100%', maxWidth: 290, alignSelf: 'center', gap: 10, paddingTop: 4 },
   primaryCta: {
     height: 48,
     borderRadius: 12,
@@ -230,12 +272,12 @@ const styles = StyleSheet.create({
   },
   secondaryCtaText: { color: '#0f172a', fontWeight: '700', fontSize: 14 },
   howCard: {
-    padding: 20,
+    padding: 16,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     backgroundColor: '#f8fafc',
-    gap: 16,
+    gap: 14,
   },
   howHeading: {
     fontSize: 12,
@@ -243,9 +285,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     color: '#0f172a',
+    textAlign: 'center',
   },
-  howSteps: { gap: 14 },
-  howRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  howSteps: { flexDirection: 'row', gap: 10 },
+  howRow: { flex: 1, flexDirection: 'column', alignItems: 'center', gap: 6 },
   howIconBox: {
     width: 36,
     height: 36,
@@ -256,7 +299,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  howTextWrap: { flex: 1 },
-  howTitle: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
-  howDesc: { fontSize: 11, color: '#64748b', lineHeight: 16, marginTop: 2 },
+  howTextWrap: { alignItems: 'center' },
+  howTitle: { fontSize: 11, fontWeight: '700', color: '#0f172a', textAlign: 'center' },
+  howDesc: { fontSize: 10, color: '#64748b', lineHeight: 14, marginTop: 2, textAlign: 'center' },
 });

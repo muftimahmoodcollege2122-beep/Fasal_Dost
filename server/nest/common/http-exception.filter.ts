@@ -8,14 +8,9 @@ import type { Response } from 'express';
 import { AppError } from '../../core/types';
 
 export function buildApiEnvelope<T>(data: T, meta?: Record<string, any>) {
-  return {
-    success: true,
-    data,
-    meta: {
-      timestamp: new Date().toISOString(),
-      ...meta,
-    },
-  };
+  return meta && Object.keys(meta).length > 0
+    ? { success: true, data, meta }
+    : { success: true, data };
 }
 
 @Catch()

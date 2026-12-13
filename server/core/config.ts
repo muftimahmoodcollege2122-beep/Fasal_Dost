@@ -22,6 +22,6 @@ export const config: ServerConfig = {
   isDev: (process.env.NODE_ENV || 'development') !== 'production',
   geminiApiKey: process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '',
   openRouterApiKey: process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || '',
-  openRouterModel: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-pro',
+  openRouterModel: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
   maxUploadSize: '50mb',
 };

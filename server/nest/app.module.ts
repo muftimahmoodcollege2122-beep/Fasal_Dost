@@ -14,6 +14,7 @@ import {
   StorageNestController,
   SearchNestController,
 } from './modules/advisory-storage-search.controllers';
+import { GeographyNestController } from './modules/geography.controller';
 
 @Module({
   controllers: [
@@ -24,6 +25,7 @@ import {
     AdvisoryNestController,
     StorageNestController,
     SearchNestController,
+    GeographyNestController,
   ],
   providers: [OptionalAuthGuard],
 })
