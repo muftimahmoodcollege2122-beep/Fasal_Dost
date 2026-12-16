@@ -8,7 +8,6 @@ import { apiUrl } from '../lib/config';
 import { localStorage } from '../lib/kv';
 
 export type DiagnosticResultDto = any;
-export type MarketplaceProduceListingDto = any;
 export type FarmerProfileDto = any;
 export type FarmerOverviewStats = any;
 export type UserAccountDto = any;
@@ -70,9 +69,6 @@ class ApiClient {
   }
 
   public auth = {
-    getMe: async (): Promise<UserAccountDto> => {
-      return this.request<UserAccountDto>('/api/auth/me');
-    },
     syncUser: async (data: { uid: string; email?: string; phone?: string; displayName?: string; photoUrl?: string }): Promise<UserAccountDto> => {
       return this.request<UserAccountDto>('/api/auth/sync', {
         method: 'POST',
@@ -83,12 +79,6 @@ class ApiClient {
       return this.request<{ success: boolean; message: string; otp?: string; previewUrl?: string | false; isCustomSmtp?: boolean }>('/api/auth/send-email-otp', {
         method: 'POST',
         body: JSON.stringify({ email, farmerName }),
-      });
-    },
-    verifyEmailOtp: async (email: string, otp: string): Promise<{ success: boolean }> => {
-      return this.request<{ success: boolean }>('/api/auth/verify-email-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email, otp }),
       });
     },
     register: async (data: RegisterFarmerDto): Promise<UserAccountDto> => {
@@ -142,10 +132,6 @@ class ApiClient {
       await this.request('/api/diagnostics/history', { method: 'DELETE' });
       return true;
     },
-    getSupportedCrops: async (): Promise<string[]> => {
-      const res = await this.request<{ crops: string[] }>('/api/diagnostics/crops');
-      return res.crops;
-    },
     synthesizeSpeech: async (
       text: string,
       language = 'ur',
@@ -161,36 +147,6 @@ class ApiClient {
     },
   };
 
-  public marketplace = {
-    getListings: async (params?: Record<string, string>): Promise<MarketplaceProduceListingDto[]> => {
-      const searchParams = new URLSearchParams(params);
-      const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-      return this.request<MarketplaceProduceListingDto[]>(`/api/marketplace/listings${query}`);
-    },
-    getListingById: async (id: string): Promise<MarketplaceProduceListingDto> => {
-      return this.request<MarketplaceProduceListingDto>(`/api/marketplace/listings/${id}`);
-    },
-    createListing: async (listing: any): Promise<MarketplaceProduceListingDto> => {
-      return this.request<MarketplaceProduceListingDto>('/api/marketplace/listings', {
-        method: 'POST',
-        body: JSON.stringify(listing),
-      });
-    },
-    deleteListing: async (id: string): Promise<boolean> => {
-      await this.request(`/api/marketplace/listings/${id}`, { method: 'DELETE' });
-      return true;
-    },
-  };
-
-  public storage = {
-    upload: async (folder: string, fileData: string, originalName?: string): Promise<{ url: string; key: string }> => {
-      return this.request<{ url: string; key: string }>('/api/storage/upload', {
-        method: 'POST',
-        body: JSON.stringify({ folder, fileData, originalName }),
-      });
-    },
-  };
-
   public farmers = {
     getProfile: async (uid: string): Promise<FarmerProfileDto & { stats?: FarmerOverviewStats }> => {
       return this.request<FarmerProfileDto & { stats?: FarmerOverviewStats }>(`/api/farmers/profile/${uid}`);
@@ -201,53 +157,8 @@ class ApiClient {
         body: JSON.stringify(data),
       });
     },
-    verifySeller: async (uid: string, data: any): Promise<FarmerProfileDto> => {
-      return this.request<FarmerProfileDto>(`/api/farmers/verify-seller/${uid}`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-    getVerifications: async (): Promise<any[]> => {
-      return this.request<any[]>('/api/farmers/admin/verifications');
-    },
-    reviewVerification: async (uid: string, decision: 'approved' | 'rejected', reason?: string): Promise<any> => {
-      return this.request<any>(`/api/farmers/admin/verifications/${uid}/decision`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, reason }),
-      });
-    },
-    getStats: async (uid: string): Promise<FarmerOverviewStats> => {
-      return this.request<FarmerOverviewStats>(`/api/farmers/stats?uid=${uid}`);
-    },
   };
 
-  public subscriptions = {
-    getPlans: async (): Promise<any> => {
-      const res = await fetch(apiUrl('/api/subscriptions/plans'));
-      return await res.json();
-    },
-    getCurrent: async (): Promise<any> => {
-      const fallbackUid = localStorage.getItem('fd_farmer_id_v1');
-      const uid = auth.currentUser?.uid || fallbackUid || 'guest_farmer';
-      const res = await fetch(apiUrl(`/api/subscriptions/current?userId=${uid}`), {
-        headers: { 'x-user-uid': uid },
-      });
-      return await res.json();
-    },
-    subscribe: async (data: { plan: string; billingCycle: string; paymentMethod: string; paymentReference?: string }): Promise<any> => {
-      const fallbackUid = localStorage.getItem('fd_farmer_id_v1');
-      const uid = auth.currentUser?.uid || fallbackUid || 'guest_farmer';
-      const res = await fetch(apiUrl('/api/subscriptions/subscribe'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-uid': uid,
-        },
-        body: JSON.stringify({ ...data, userId: uid }),
-      });
-      return await res.json();
-    },
-  };
 }
 
 export const apiClient = new ApiClient();

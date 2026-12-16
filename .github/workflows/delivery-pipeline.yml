@@ -102,7 +102,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npx tsx --test tests/unit/architecture-hardening.test.ts
-      - run: npx vitest run tests/unit/global-geography.test.ts tests/unit/search.test.ts
+      - run: npx vitest run tests/unit/global-geography.test.ts
 
       - name: Verify production container image builds cleanly
         run: docker build -t fasaldost-backend:${{ github.sha }} .

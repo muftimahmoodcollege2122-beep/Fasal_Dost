@@ -12,6 +12,43 @@ EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'PostGIS extension not available; spatial columns skipped and JSONB GeoJSON preserved.';
 END $$;
 
+-- 0. Databases that ran the old 0001 have unused Agrifoods `countries` / `farms` tables with the
+--    same names. Drop them if empty, otherwise keep their data under a *_legacy name.
+DO $$
+DECLARE
+  tbl text;
+  marker_col text;
+  is_empty boolean;
+  r record;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['countries', 'farms'] LOOP
+    marker_col := CASE tbl WHEN 'countries' THEN 'alpha2' ELSE 'farm_code' END;
+    IF to_regclass('public.' || tbl) IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = tbl AND column_name = marker_col
+       )
+    THEN
+      EXECUTE format('SELECT NOT EXISTS (SELECT 1 FROM public.%I)', tbl) INTO is_empty;
+      IF is_empty THEN
+        EXECUTE format('DROP TABLE public.%I CASCADE', tbl);
+      ELSE
+        EXECUTE format('ALTER TABLE public.%I RENAME TO %I', tbl, tbl || '_legacy');
+        FOR r IN SELECT conname FROM pg_constraint
+                 WHERE conrelid = to_regclass('public.' || tbl || '_legacy') AND contype IN ('p', 'u')
+        LOOP
+          EXECUTE format('ALTER TABLE public.%I RENAME CONSTRAINT %I TO %I', tbl || '_legacy', r.conname, r.conname || '_legacy');
+        END LOOP;
+        FOR r IN SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = tbl || '_legacy'
+        LOOP
+          EXECUTE format('ALTER INDEX public.%I RENAME TO %I', r.indexname, r.indexname || '_l');
+        END LOOP;
+        RAISE NOTICE 'Kept non-empty old table "%" as "%_legacy"', tbl, tbl;
+      END IF;
+    END IF;
+  END LOOP;
+END $$;
+
 -- 1. ISO 3166-1 Countries
 CREATE TABLE IF NOT EXISTS "countries" (
   "alpha2" text PRIMARY KEY NOT NULL,

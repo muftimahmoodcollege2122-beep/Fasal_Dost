@@ -20,7 +20,6 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { diagnosticsService } from '../../modules/diagnostics/diagnostics.service';
-import { aiOrchestrator } from '../../ai/ai.orchestrator';
 import type { AuthRequest } from '../../core/auth';
 import { OptionalAuthGuard } from '../common/optional-auth.guard';
 import { buildApiEnvelope } from '../common/http-exception.filter';
@@ -98,24 +97,6 @@ export class DiagnosticsNestController {
     return buildApiEnvelope(history);
   }
 
-  @Get('history/:scanCode')
-  @UseGuards(OptionalAuthGuard)
-  async getScanByCode(
-    @Param('scanCode') scanCode: string,
-    @Req() req: AuthRequest,
-    @Res() res: Response,
-    @Headers() headers?: Record<string, string | undefined>
-  ) {
-    const userId = req.user?.uid || headers?.['x-user-uid'] || undefined;
-    const scan = await diagnosticsService.getScanByCode(scanCode, userId);
-    if (!scan) {
-      return res
-        .status(HttpStatus.NOT_FOUND)
-        .json({ success: false, error: { message: 'Scan not found', code: 'NOT_FOUND' } });
-    }
-    return res.status(HttpStatus.OK).json(buildApiEnvelope(scan));
-  }
-
   @Delete('history/:scanCode')
   @UseGuards(OptionalAuthGuard)
   async deleteScan(
@@ -137,19 +118,5 @@ export class DiagnosticsNestController {
     const userId = req.user?.uid || headers?.['x-user-uid'] || 'guest';
     await diagnosticsService.clearHistory(userId);
     return buildApiEnvelope({ cleared: true });
-  }
-
-  @Get('crops')
-  async getSupportedCrops() {
-    const crops = await diagnosticsService.getSupportedCrops();
-    return buildApiEnvelope({ crops });
-  }
-
-  @Get('health')
-  getDiagnosticsHealth() {
-    return {
-      visionReady: !!(process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY),
-      pipelineVersion: aiOrchestrator.getPipelineStatus().pipelineVersion,
-    };
   }
 }

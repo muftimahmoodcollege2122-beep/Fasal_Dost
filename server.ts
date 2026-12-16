@@ -10,7 +10,6 @@ dotenv.config({ override: true });
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
-import qrcode from 'qrcode-terminal';
 import { createApp } from './server/app';
 import { config } from './server/core/config';
 import { redisCache } from './server/core/redis';
@@ -31,11 +30,7 @@ async function startServer() {
       expressApp.use((req, res, next) => {
         if (
           req.path.startsWith('/api') ||
-          req.path.startsWith('/uploads') ||
-          req.path.startsWith('/assets') ||
-          req.path.startsWith('/manifest') ||
-          req.path.startsWith('/.expo') ||
-          req.path.startsWith('/mobile')
+          req.path.startsWith('/assets')
         ) {
           return next();
         }
@@ -67,11 +62,7 @@ async function startServer() {
         if (
           req.method !== 'GET' ||
           req.path.startsWith('/api') ||
-          req.path.startsWith('/uploads') ||
-          req.path.startsWith('/assets') ||
-          req.path.startsWith('/manifest') ||
-          req.path.startsWith('/.expo') ||
-          req.path.startsWith('/mobile')
+          req.path.startsWith('/assets')
         ) {
           return next();
         }
@@ -117,24 +108,7 @@ async function startServer() {
     void gracefulShutdown('SIGINT');
   });
 
-  const rawHost = 'ais-dev-hexsq6a75nx3v7mukdbtq4-171051146732.asia-southeast1.run.app';
-  const expoUrl = `exp://${rawHost}`;
-  const webUrl = `https://${rawHost}`;
-
   console.log(`[FasalDost NestJS Backend] Operational on port ${config.port} (${config.nodeEnv})`);
-  if (config.isDev) {
-    console.log(`\n======================================================`);
-    console.log(` EXPO GO MOBILE APP QR CODE:`);
-    console.log(` Scan this inside your Expo Go mobile app:`);
-    console.log(` Protocol URL: ${expoUrl}`);
-    console.log(` Web URL:     ${webUrl}`);
-    console.log(` Manifest:    ${webUrl}/manifest`);
-    console.log(`======================================================\n`);
-    qrcode.generate(expoUrl, { small: true }, (qr) => {
-      console.log(qr);
-      console.log(`\n[Scan with Expo Go mobile app camera to load FasalDost]\n`);
-    });
-  }
 }
 
 startServer().catch((err) => {

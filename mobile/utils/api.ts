@@ -72,9 +72,6 @@ class MobileApiClient {
   }
 
   public auth = {
-    getMe: async (): Promise<any> => {
-      return this.request('/api/auth/me');
-    },
     syncUser: async (data: {
       uid: string;
       email?: string;
@@ -91,12 +88,6 @@ class MobileApiClient {
       return this.request('/api/auth/send-email-otp', {
         method: 'POST',
         body: JSON.stringify({ email, farmerName }),
-      });
-    },
-    verifyEmailOtp: async (email: string, otp: string): Promise<any> => {
-      return this.request('/api/auth/verify-email-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email, otp }),
       });
     },
     register: async (data: {
@@ -163,10 +154,6 @@ class MobileApiClient {
     clearHistory: async (): Promise<boolean> => {
       await this.request('/api/diagnostics/history', { method: 'DELETE' });
       return true;
-    },
-    getCrops: async (): Promise<string[]> => {
-      const res = await this.request<{ crops: string[] }>('/api/diagnostics/crops');
-      return res.crops;
     },
   };
 
