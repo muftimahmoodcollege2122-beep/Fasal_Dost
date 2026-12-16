@@ -20,7 +20,7 @@ import { redisCache } from '../../core/redis';
 import { aiOrchestrator } from '../../ai/ai.orchestrator';
 import { normalizeBackendLang } from '../../ai/pipeline/diagnostic-pipeline';
 import { geocodingService } from '../geocoding/geocoding.service';
-import { subscriptionsService } from '../subscriptions/subscriptions.service';
+import { checkAndConsumeScanQuota } from './scan-limit';
 import {
   DiagnosticResultDto,
   IDiagnosticsModule,
@@ -28,13 +28,6 @@ import {
   ScanCropRequestDto,
   ScanLocationSource,
 } from './diagnostics.interface';
-
-const SUPPORTED_CROPS = [
-  'Wheat', 'Cotton', 'Rice', 'Sugarcane', 'Maize', 'Mango',
-  'Tomato', 'Potato', 'Onion', 'Chili', 'Mustard', 'Sunflower',
-  'Chickpea', 'Lentil', 'Banana', 'Citrus', 'Guava', 'Okra',
-  'Soybean', 'Coffee', 'Cassava', 'Olive', 'Grape',
-];
 
 function parseDateSafe(raw?: string | null): Date | null {
   if (!raw) return null;
@@ -231,8 +224,8 @@ export class DiagnosticsService implements IDiagnosticsModule {
     const userLang = dto.language || 'en';
     const serverUploadedAt = new Date();
 
-    // Enforce distributed subscription quota before running AI inference
-    await subscriptionsService.checkAndConsumeScanQuota(dto.userId, dto.clientIp);
+    // Enforce the daily scan limit before running AI inference
+    await checkAndConsumeScanQuota(dto.userId, dto.clientIp);
 
     // Diagnosis is NEVER blocked when location is unavailable
     const resolvedLocation = await this.resolveImageLocationForScan(dto, serverUploadedAt);
@@ -552,13 +545,6 @@ export class DiagnosticsService implements IDiagnosticsModule {
       console.error('[DiagnosticsService] Error clearing scan history from database:', error);
       throw new AppError('Failed to clear scan history from database', 500, 'DATABASE_ERROR', { cause: error });
     }
-  }
-
-  public async getSupportedCrops(): Promise<string[]> {
-    const cached = await redisCache.get<string[]>('diagnostics:supported_crops');
-    if (cached) return cached;
-    await redisCache.set('diagnostics:supported_crops', SUPPORTED_CROPS, 3600);
-    return SUPPORTED_CROPS;
   }
 
   public async translateDiagnosis(

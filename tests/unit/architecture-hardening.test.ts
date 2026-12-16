@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { assertDatabaseConfigForRuntime } from '../../src/db/index';
-import { StorageService } from '../../server/modules/storage/storage.service';
 import { HybridRedisCache } from '../../server/core/redis';
 import {
   AI_LIMITS,
@@ -84,50 +83,6 @@ test('Priority 2: production throws fatally when PostgreSQL config is missing; d
 
   const devOk = assertDatabaseConfigForRuntime({ NODE_ENV: 'development' });
   assert.deepEqual(devOk, { isProduction: false, hasConfig: false });
-});
-
-// ── Priority 3: Durable S3 Storage Mandatory in Production ────────────────────
-
-test('Priority 3: StorageService refuses local /public/uploads fallback in production', async () => {
-  const prodWithoutS3 = new StorageService({ NODE_ENV: 'production' });
-  const status = prodWithoutS3.getStorageStatus({ NODE_ENV: 'production' });
-
-  assert.equal(status.mode, 'misconfigured-production');
-  assert.equal(status.durable, false);
-  assert.equal(status.ready, false);
-
-  assert.throws(
-    () => prodWithoutS3.assertDurableStorageForProduction({ NODE_ENV: 'production' }),
-    (err: any) => err?.code === 'DURABLE_STORAGE_REQUIRED' && err?.statusCode === 503
-  );
-
-  await assert.rejects(
-    () =>
-      prodWithoutS3.uploadMedia(
-        'crops',
-        `data:image/jpeg;base64,${Buffer.from('fake-jpeg-bytes').toString('base64')}`,
-        'leaf.jpg'
-      ),
-    (err: any) => err?.code === 'DURABLE_STORAGE_REQUIRED'
-  );
-
-  const prodWithS3 = new StorageService({
-    NODE_ENV: 'production',
-    S3_BUCKET: 'fasaldost-media',
-    S3_ACCESS_KEY_ID: 'key',
-    S3_SECRET_ACCESS_KEY: 'secret',
-  });
-  const readyStatus = prodWithS3.getStorageStatus({ NODE_ENV: 'production' });
-  assert.equal(readyStatus.mode, 's3-cloud');
-  assert.equal(readyStatus.durable, true);
-  assert.equal(readyStatus.ready, true);
-
-  const devStorage = new StorageService({ NODE_ENV: 'development' });
-  assert.deepEqual(devStorage.getStorageStatus({ NODE_ENV: 'development' }), {
-    mode: 'local-dev-only',
-    durable: false,
-    ready: true,
-  });
 });
 
 // ── Priority 4: Distributed Redis Required for Critical Operations in Prod ────

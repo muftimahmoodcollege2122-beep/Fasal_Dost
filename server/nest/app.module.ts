@@ -9,11 +9,6 @@ import { HealthNestController } from './modules/health.controller';
 import { AuthNestController } from './modules/auth.controller';
 import { DiagnosticsNestController } from './modules/diagnostics.controller';
 import { FarmersNestController } from './modules/farmers.controller';
-import {
-  AdvisoryNestController,
-  StorageNestController,
-  SearchNestController,
-} from './modules/advisory-storage-search.controllers';
 import { GeographyNestController } from './modules/geography.controller';
 
 @Module({
@@ -22,9 +17,6 @@ import { GeographyNestController } from './modules/geography.controller';
     AuthNestController,
     DiagnosticsNestController,
     FarmersNestController,
-    AdvisoryNestController,
-    StorageNestController,
-    SearchNestController,
     GeographyNestController,
   ],
   providers: [OptionalAuthGuard],

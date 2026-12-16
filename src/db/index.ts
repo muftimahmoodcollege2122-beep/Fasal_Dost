@@ -94,67 +94,6 @@ function createInMemoryDrizzleMock(): NodePgDatabase<typeof schema> {
     }
   }
 
-  if ((store.get('advisory_mandi_rates')?.length ?? 0) === 0) {
-    store.set('advisory_mandi_rates', [
-      {
-        id: 1,
-        crop: 'Wheat',
-        mandi: 'Lahore Grain Market',
-        province: 'Punjab',
-        minPrice: '3900',
-        maxPrice: '4150',
-        modalPrice: '4025',
-        unit: 'per 40kg maund',
-        priceTrend: 'up',
-        changePercent: '1.8',
-        updatedAt: new Date(),
-      },
-      {
-        id: 2,
-        crop: 'Cotton',
-        mandi: 'Multan Cotton Mandi',
-        province: 'Punjab',
-        minPrice: '8200',
-        maxPrice: '8750',
-        modalPrice: '8500',
-        unit: 'per 40kg maund',
-        priceTrend: 'stable',
-        changePercent: '0.2',
-        updatedAt: new Date(),
-      },
-      {
-        id: 3,
-        crop: 'Rice (Basmati)',
-        mandi: 'Gujranwala Mandi',
-        province: 'Punjab',
-        minPrice: '4600',
-        maxPrice: '5100',
-        modalPrice: '4850',
-        unit: 'per 40kg maund',
-        priceTrend: 'up',
-        changePercent: '2.4',
-        updatedAt: new Date(),
-      },
-    ]);
-    seq.set('advisory_mandi_rates', 3);
-  }
-
-  if ((store.get('advisory_weather_alerts')?.length ?? 0) === 0) {
-    store.set('advisory_weather_alerts', [
-      {
-        id: 1,
-        alertCode: 'ADV-HUMIDITY-GLOBAL',
-        severity: 'warning',
-        title: 'High Morning Humidity Advisory',
-        description: 'Elevated morning dew increases risk of fungal rust and blight in standing crops.',
-        affectedCrops: ['Wheat', 'Potato', 'Tomato'],
-        recommendedAction: 'Avoid evening overhead irrigation and inspect lower leaves for lesions.',
-        issuedAt: new Date(),
-      },
-    ]);
-    seq.set('advisory_weather_alerts', 1);
-  }
-
   const nextId = (tableName: string): number => {
     const next = (seq.get(tableName) || 0) + 1;
     seq.set(tableName, next);
@@ -255,10 +194,6 @@ function createInMemoryDrizzleMock(): NodePgDatabase<typeof schema> {
     if (tableName === 'users') {
       record.role = record.role ?? 'farmer';
       record.platform = record.platform ?? 'web';
-      record.plan = record.plan ?? 'free';
-      record.billingCycle = record.billingCycle ?? 'monthly';
-      record.monthlyScanQuota = record.monthlyScanQuota ?? 0;
-      record.monthlyScansUsed = record.monthlyScansUsed ?? 0;
       record.isActive = record.isActive ?? true;
     }
     if (tableName === 'farmer_profiles') {
@@ -285,14 +220,6 @@ function createInMemoryDrizzleMock(): NodePgDatabase<typeof schema> {
       record.locationSource = record.locationSource ?? 'unavailable';
       record.serverUploadedAt = record.serverUploadedAt ?? now;
       record.userConsented = record.userConsented ?? false;
-    }
-    if (tableName === 'marketplace_listings') {
-      record.unit = record.unit ?? 'Kg';
-      record.qualityGrade = record.qualityGrade ?? 'Grade A';
-      record.status = record.status ?? 'available';
-      record.images = record.images ?? [];
-      record.videos = record.videos ?? [];
-      record.viewsCount = record.viewsCount ?? 0;
     }
     return record;
   };
@@ -376,7 +303,6 @@ function createInMemoryDrizzleMock(): NodePgDatabase<typeof schema> {
       if (tName === 'farmer_profiles') return ['userId'];
       if (tName === 'farms') return ['farmCode'];
       if (tName === 'diagnostic_scans') return ['scanCode'];
-      if (tName === 'marketplace_listings') return ['listingCode'];
       if (tName === 'geocoding_records') return ['recordUuid'];
       return [];
     };

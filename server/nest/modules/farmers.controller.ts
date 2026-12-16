@@ -31,17 +31,6 @@ function resolveUid(
 @Controller('api/farmers')
 @UseGuards(OptionalAuthGuard)
 export class FarmersNestController {
-  @Get('profile')
-  async getCurrentProfile(
-    @Req() req: AuthRequest,
-    @Headers() headers: Record<string, string | undefined>
-  ) {
-    const uid = resolveUid(undefined, req, headers);
-    const profile = await farmerService.getProfile(uid);
-    const stats = await farmerService.getStats(uid);
-    return buildApiEnvelope({ ...profile, stats });
-  }
-
   @Get('profile/:uid')
   async getProfileByUid(
     @Param('uid') paramUid: string,
@@ -52,27 +41,6 @@ export class FarmersNestController {
     const profile = await farmerService.getProfile(uid);
     const stats = await farmerService.getStats(uid);
     return buildApiEnvelope({ ...profile, stats });
-  }
-
-  @Get('stats')
-  async getStats(
-    @Req() req: AuthRequest,
-    @Headers() headers: Record<string, string | undefined>
-  ) {
-    const uid = resolveUid(undefined, req, headers);
-    const stats = await farmerService.getStats(uid);
-    return buildApiEnvelope(stats);
-  }
-
-  @Put('profile')
-  async updateCurrentProfile(
-    @Req() req: AuthRequest,
-    @Body() body: any,
-    @Headers() headers: Record<string, string | undefined>
-  ) {
-    const uid = resolveUid(undefined, req, headers);
-    const updated = await farmerService.upsertProfile(uid, body);
-    return buildApiEnvelope(updated);
   }
 
   @Put('profile/:uid')

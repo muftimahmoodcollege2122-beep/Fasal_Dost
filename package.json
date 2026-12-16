@@ -14,7 +14,6 @@
     "preview": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1189.0",
     "@google/genai": "^2.24.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
@@ -29,7 +28,6 @@
     "lucide-react": "^1.48.0",
     "nodemailer": "^10.0.12",
     "pg": "^8.23.0",
-    "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -43,7 +41,6 @@
     "@types/node": "^26.6.3",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
-    "@types/qrcode": "^1.5.6",
     "@types/qrcode-terminal": "^0.12.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

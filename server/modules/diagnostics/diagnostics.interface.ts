@@ -117,5 +117,4 @@ export interface IDiagnosticsModule {
   getScanByCode(scanCode: string, userId?: string): Promise<DiagnosticResultDto | null>;
   deleteScan(scanCode: string, userId?: string): Promise<boolean>;
   clearHistory(userId: string): Promise<boolean>;
-  getSupportedCrops(): Promise<string[]>;
 }

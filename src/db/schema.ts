@@ -163,12 +163,6 @@ export const users = pgTable('users', {
   photoUrl: text('photo_url'),
   platform: text('platform').default('web'), // 'web' | 'android' | 'ios'
   role: text('role').default('farmer'), // 'farmer' | 'buyer' | 'agronomist' | 'admin'
-  plan: text('plan').default('free').notNull(),
-  billingCycle: text('billing_cycle').default('monthly'),
-  subscriptionExpiresAt: timestamp('subscription_expires_at'),
-  monthlyScanQuota: integer('monthly_scan_quota').default(0),
-  monthlyScansUsed: integer('monthly_scans_used').default(0),
-  subscriptionStartedAt: timestamp('subscription_started_at'),
   isActive: boolean('is_active').default(true),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
@@ -315,86 +309,6 @@ export const diagnosticDiseases = pgTable('diagnostic_diseases', {
   symptoms: jsonb('symptoms').$type<string[]>().default([]),
   treatment: jsonb('treatment').$type<string[]>().default([]),
   urgency: text('urgency'),
-  createdAt: timestamp('created_at').defaultNow(),
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// MODULE 4: ADVISORY & MANDI INTELLIGENCE DOMAIN
-// ═════════════════════════════════════════════════════════════════════════════
-
-export const advisoryMandiRates = pgTable('advisory_mandi_rates', {
-  id: serial('id').primaryKey(),
-  crop: text('crop').notNull(),
-  mandi: text('mandi').notNull(),
-  province: text('province').notNull(),
-  minPrice: numeric('min_price').notNull(),
-  maxPrice: numeric('max_price').notNull(),
-  modalPrice: numeric('modal_price').notNull(),
-  unit: text('unit').notNull().default('per 40kg maund'),
-  priceTrend: text('price_trend').notNull().default('stable'), // 'up' | 'down' | 'stable'
-  changePercent: numeric('change_percent').default('0.0'),
-  updatedAt: timestamp('updated_at').defaultNow(),
-});
-
-export const advisoryWeatherAlerts = pgTable('advisory_weather_alerts', {
-  id: serial('id').primaryKey(),
-  alertCode: text('alert_code').notNull().unique(),
-  severity: text('severity').notNull().default('info'), // 'info' | 'warning' | 'alert'
-  title: text('title').notNull(),
-  description: text('description').notNull(),
-  affectedCrops: jsonb('affected_crops').$type<string[]>().default([]),
-  recommendedAction: text('recommended_action').notNull(),
-  issuedAt: timestamp('issued_at').defaultNow(),
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// MODULE 5: MARKETPLACE & SUBSCRIPTIONS DOMAIN
-// ═════════════════════════════════════════════════════════════════════════════
-
-export const marketplaceListings = pgTable('marketplace_listings', {
-  id: serial('id').primaryKey(),
-  listingCode: text('listing_code').notNull().unique(),
-  sellerId: text('seller_id')
-    .references(() => users.uid, { onDelete: 'cascade' })
-    .notNull(),
-  farmerName: text('farmer_name').notNull(),
-  farmerPhone: text('farmer_phone').notNull(),
-  countryCode: text('country_code'),
-  province: text('province').notNull(),
-  district: text('district').notNull(),
-  tehsil: text('tehsil'),
-  village: text('village'),
-  cropName: text('crop_name').notNull(),
-  variety: text('variety'),
-  quantity: text('quantity').notNull(),
-  unit: text('unit').default('Kg').notNull(),
-  pricePkr: numeric('price_pkr').notNull(),
-  qualityGrade: text('quality_grade').default('Grade A').notNull(),
-  harvestDate: text('harvest_date'),
-  description: text('description'),
-  images: jsonb('images').$type<string[]>().default([]),
-  videos: jsonb('videos').$type<string[]>().default([]),
-  isSellerVerified: boolean('is_seller_verified').default(false),
-  sellerBadge: text('seller_badge').default('Verified Genuine Farmer'),
-  status: text('status').default('available').notNull(),
-  viewsCount: integer('views_count').default(0),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-});
-
-export const subscriptions = pgTable('subscriptions', {
-  id: serial('id').primaryKey(),
-  userId: text('user_id').references(() => users.uid, { onDelete: 'cascade' }),
-  clientIp: text('client_ip'),
-  plan: text('plan').notNull(),
-  billingCycle: text('billing_cycle').notNull(),
-  amountPkr: integer('amount_pkr').notNull(),
-  scansQuota: integer('scans_quota').notNull(),
-  paymentMethod: text('payment_method').default('easypaisa').notNull(),
-  paymentReference: text('payment_reference'),
-  status: text('status').default('active').notNull(),
-  startsAt: timestamp('starts_at').defaultNow().notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
 });
 
